@@ -1,30 +1,32 @@
-# Glint 0.9.2
+# Glint 0.9.3
 
-Battery Island now shows the charge of connected accessories alongside your PC. Check your headphones, mouse, keyboard or controller without leaving the app you're using.
+Choose what stays at the top of your screen when nothing is playing. The island now follows your pointer as you move away from an expanded panel, too.
 
-[**Install for Windows x64**](https://github.com/MqMrMqR/Glint/releases/download/v0.9.2/Glint-Setup-x64.msi) · [**Portable ZIP**](https://github.com/MqMrMqR/Glint/releases/download/v0.9.2/Glint-Portable-x64.zip) · [Watch the tour](https://github.com/MqMrMqR/Glint/releases/download/v0.9.2/Glint-Tour.mp4)
+[**Install for Windows x64**](https://github.com/MqMrMqR/Glint/releases/download/v0.9.3/Glint-Setup-x64.msi) · [**Portable ZIP**](https://github.com/MqMrMqR/Glint/releases/download/v0.9.3/Glint-Portable-x64.zip) · [Watch the tour](https://github.com/MqMrMqR/Glint/releases/download/v0.9.3/Glint-Tour.mp4)
 
-### Connected batteries
+### Choose your idle view
 
-| Accessories | AirPods |
-| :---: | :---: |
-| ![Sample charge levels for a headset, mouse and keyboard](https://raw.githubusercontent.com/MqMrMqR/Glint/v0.9.2/docs/Island-Batteries.png) | ![Sample estimates for each earbud and the case](https://raw.githubusercontent.com/MqMrMqR/Glint/v0.9.2/docs/Island-AirPods.png) |
+![Home mode keeps a blank island between the music player and a voice call](https://raw.githubusercontent.com/MqMrMqR/Glint/v0.9.3/docs/Island-IdleHomePair.png)
 
-- Right-click the island and choose **Tools → Battery → View battery**. Use the arrows to browse more than three devices.
-- Click a device to follow it in the compact island. Click again to return to automatic selection, which favors the lowest battery among devices on battery power.
-- Set your low battery threshold and choose **Events** or **Pinned**. Devices drop out of the list after they disconnect.
-- Fixed a missing reading on AirPods Pro 3 when both earbuds broadcast the same battery levels. Glint combines matching readings and hides conflicting values.
+Right-click the island and open **General → Idle**, or use **Idle island** in Glint Settings. The same choice applies to Dynamic Island and Notch.
 
-### How it works
+- **Blank** keeps a plain black island on screen until an activity starts. This is the new default.
+- **Home** keeps the center black and shows up to two activities beside it. Hover over either activity to expand it in place.
+- **Hide** slides the island above the screen when idle. Move the pointer to its saved spot at the top edge to bring it back.
+- **Clock** restores the previous idle view.
 
-Glint reads supported Windows battery properties and the standard Bluetooth LE Battery Service. Some wireless receivers only report charge through vendor software.
+Keep **Auto-hide** off if you want ongoing activities to stay visible. Paused music stays available on hover.
 
-**Nearby AirPods** is on by default. If one connected pair has “AirPods” in its name and Windows has no charge reading, Glint listens locally for nearby battery broadcasts. Open the case near your PC to refresh. **≈** marks an estimate in 10% steps. Another nearby pair can affect these readings. Glint clears estimates after 30 seconds without a fresh signal. Turn off **Nearby AirPods** in Battery settings to disable this fallback.
+### Magnetic edges
+
+Move the pointer out of an expanded island. The nearest edge follows it briefly and eases back as the panel closes. This works on side islands and fast exits, too. Adjust **Behavior → Magnetic edges → Strength** to control the pull on approach and departure.
+
+[Watch the 60 fps preview](https://github.com/MqMrMqR/Glint/blob/v0.9.3/docs/Magnetic-edges.mp4)
 
 ### Updating
 
 Quit Glint before running the installer or replacing the portable files. Both editions keep your per-user settings. Closing Glint ends the current focus timer and clears the temporary Drop Shelf.
 
-Tested on Windows 11 x64. The binaries are unsigned. [SHA-256 checksums](https://github.com/MqMrMqR/Glint/releases/download/v0.9.2/SHA256SUMS.txt) cover the installer, portable ZIP, both executables and the tour.
+Tested on Windows 11 x64. The binaries are unsigned. [SHA-256 checksums](https://github.com/MqMrMqR/Glint/releases/download/v0.9.3/SHA256SUMS.txt) cover the installer, portable ZIP, both executables and the tour.
 
-[Quick start](https://github.com/MqMrMqR/Glint/blob/v0.9.2/Quickstart.md) · [Battery guide](https://github.com/MqMrMqR/Glint/blob/v0.9.2/Guide.md#connected-batteries) · [Report a problem](https://github.com/MqMrMqR/Glint/issues)
+[Quick start](https://github.com/MqMrMqR/Glint/blob/v0.9.3/Quickstart.md) · [Idle island guide](https://github.com/MqMrMqR/Glint/blob/v0.9.3/Guide.md#idle-island) · [Report a problem](https://github.com/MqMrMqR/Glint/issues)

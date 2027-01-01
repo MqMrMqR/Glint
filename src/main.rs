@@ -11,6 +11,7 @@ mod discord;
 mod fixtures;
 mod graphics;
 mod http;
+mod idle;
 mod integration;
 mod listener;
 mod lyrics;
@@ -506,6 +507,13 @@ impl App {
                 self.save();
                 self.dirty = true;
             }
+            Action::Idle(mode) => {
+                self.model.prefs.idle = mode;
+                self.model.reveal_until = None;
+                self.save();
+                self.animate();
+                self.dirty = true;
+            }
             Action::AutoHide => {
                 self.model.prefs.hide = !self.model.prefs.hide;
                 self.save();
@@ -666,6 +674,7 @@ impl App {
         let was_hidden = self.model.is_quiet();
         let was_page = self.model.page;
         let old_width = self.model.shape().w;
+        let old_sides = self.model.sides();
         let changed = match (&self.model.media, &value) {
             (Some(a), Some(b)) => {
                 a.playing != b.playing
@@ -676,7 +685,7 @@ impl App {
             (None, None) => false,
             _ => true,
         };
-        if changed {
+        if changed && self.model.prefs.hide {
             self.model.reveal(Instant::now());
         }
         // A drag belongs to the player and track on which it began.
@@ -733,7 +742,8 @@ impl App {
         }
         if was_hidden != self.model.is_quiet()
             || was_page != self.model.page
-            || (self.model.page == Page::Compact && old_width != self.model.shape().w)
+            || (self.model.page == Page::Compact
+                && (old_width != self.model.shape().w || old_sides != self.model.sides()))
         {
             self.animate();
         }
@@ -900,6 +910,7 @@ impl App {
     fn restore_pointer(&mut self) {
         self.file_drag = None;
         self.leave();
+        self.model.pull_exit = None;
         // SHDoDragDrop pumps window messages behind our back. Re-arm
         // tracking even if the pointer came back to the same place.
         if window::pointer_over(self.hwnd) {
@@ -952,6 +963,7 @@ impl App {
     fn mouse(&mut self, msg: &MSG) {
         if !self.hovered {
             self.hovered = true;
+            self.model.pull_exit = None;
             self.close_at = None;
             window::track(self.hwnd);
             if self.model.page == Page::Compact && !self.block_hover {
@@ -1115,7 +1127,20 @@ impl App {
         }
     }
 
+    fn interacting(&self) -> bool {
+        self.positioning.is_some()
+            || self.model.scrub.is_some()
+            || self.volume_drag.is_some()
+            || self.file_drag.is_some()
+            || self.model.tools.shelf.hovering
+            || self.slider_drag.is_some()
+    }
+
     fn leave(&mut self) {
+        let now = Instant::now();
+        if self.hovered && !self.interacting() {
+            self.model.begin_pull_exit(now);
+        }
         self.hovered = false;
         self.hover_since = None;
         self.hot = Action::None;
@@ -1125,11 +1150,11 @@ impl App {
                 && self.model.prefs.options.layouts[options::ALERT].split()
                 && self.model.live_base())
         {
-            self.close_at = Some(Instant::now() + Duration::from_millis(285));
+            self.close_at = Some(now + Duration::from_millis(285));
         }
     }
 
-    fn tick(&mut self, now: Instant) {
+    fn tick(&mut self, now: Instant) -> f32 {
         let elapsed = now.saturating_duration_since(self.last_tick);
         self.last_tick = now;
         if self.positioning.is_some() {
@@ -1275,12 +1300,7 @@ impl App {
             self.motion.retarget(self.model.page);
             self.dirty = true;
         }
-        let interacting = self.positioning.is_some()
-            || self.model.scrub.is_some()
-            || self.volume_drag.is_some()
-            || self.file_drag.is_some()
-            || self.model.tools.shelf.hovering
-            || self.slider_drag.is_some();
+        let interacting = self.interacting();
         if self.hovered
             && !interacting
             && (!self.motion.moving || self.last_action.elapsed() > Duration::from_millis(500))
@@ -1288,16 +1308,6 @@ impl App {
         {
             self.leave();
         }
-        let cursor = if !self.hovered
-            && self.model.prefs.options.magnet
-            && self.model.page == Page::Compact
-            && !self.model.is_quiet()
-        {
-            self.surface.cursor(&self.model)
-        } else {
-            None
-        };
-        self.dirty |= self.model.magnet(cursor, elapsed.as_secs_f32());
         let expanded = self.model.page != Page::Compact;
         let edge = self.surface.top_edge(expanded, &self.model);
         if !self.hovered && !edge {
@@ -1354,13 +1364,16 @@ impl App {
                 let duration = now.saturating_duration_since(start);
                 duration.as_secs() != duration.saturating_sub(elapsed).as_secs()
             });
-            self.dirty |= match self.model.activity() {
+            self.dirty |= match self.model.compact_activity() {
                 Page::Lyrics => true,
                 Page::Discord => timer_changed,
                 _ => false,
             };
         }
-        if self.model.page == Page::Compact && !self.model.prefs.hide && self.model.media.is_none()
+        if self.model.page == Page::Compact
+            && self.model.prefs.idle == Idle::Clock
+            && !self.model.is_quiet()
+            && !self.model.has_activity()
         {
             let clock = local_time();
             if self.clock != clock {
@@ -1392,13 +1405,14 @@ impl App {
         {
             self.dirty = true;
         }
+        elapsed.as_secs_f32()
     }
 
     fn waveform(&self) -> bool {
         (self.model.page == Page::Player
             || (self.model.page == Page::Compact
                 && !self.model.is_quiet()
-                && self.model.activity() == Page::Player))
+                && self.model.compact_activity() == Page::Player))
             && self.model.media.as_ref().is_some_and(|p| p.playing)
     }
 
@@ -1424,7 +1438,7 @@ impl App {
             || self.model.page == Page::Lyrics
             || (self.model.page == Page::Compact
                 && !self.model.is_quiet()
-                && self.model.activity() == Page::Lyrics)
+                && self.model.compact_activity() == Page::Lyrics)
         {
             return self.pacer.interval.max(Duration::from_secs_f64(1. / 60.));
         }
@@ -1450,9 +1464,22 @@ impl App {
         )
     }
 
-    fn paint(&mut self, now: Instant) -> Result<()> {
-        if self.dirty || self.motion.moving {
-            let frame = self.motion.sample(&self.model, now);
+    fn paint(&mut self, now: Instant, dt: f32) -> Result<()> {
+        let track = !self.hovered && !self.interacting() && self.model.tracks_magnet();
+        let redraw = self.dirty || self.motion.moving;
+        if !redraw && !track && !self.model.pulls.iter().any(|p| p.active()) {
+            return Ok(());
+        }
+        // Sample once. The destination can already be compact while the
+        // visible outline is still returning to its original position.
+        let frame = self.motion.sample(&self.model, now);
+        let cursor = if track {
+            self.surface.cursor(&self.model, frame)
+        } else {
+            None
+        };
+        let pulled = self.model.magnet(cursor, frame, dt);
+        if redraw || pulled || self.motion.moving {
             if !self.motion.moving {
                 self.model.leaving = None;
             }
@@ -1463,7 +1490,7 @@ impl App {
         Ok(())
     }
     fn run(&mut self, tray: &mut tray::Tray) -> Result<()> {
-        self.paint(Instant::now())?;
+        self.paint(Instant::now(), 0.)?;
         unsafe {
             ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
         }
@@ -1495,7 +1522,11 @@ impl App {
                         }
                         discord::UPDATE => {
                             if let Some(mut v) = self.discord.rx.try_iter().last() {
-                                let was = (self.model.is_quiet(), self.model.activity());
+                                let was = (
+                                    self.model.is_quiet(),
+                                    self.model.compact_activity(),
+                                    self.model.sides(),
+                                );
                                 if self.model.prefs.discord {
                                     voice_clock::reconcile(&self.model.voice, &mut v);
                                     if self.model.tab == 7
@@ -1530,16 +1561,23 @@ impl App {
                                         })
                                         .collect();
                                     let old = &self.model.voice;
-                                    if old.room != v.room
-                                        || old.members != v.members
-                                        || (old.speakers != v.speakers && !v.speakers.is_empty())
+                                    if self.model.prefs.hide
+                                        && (old.room != v.room
+                                            || old.members != v.members
+                                            || (old.speakers != v.speakers
+                                                && !v.speakers.is_empty()))
                                     {
                                         self.model.reveal(Instant::now());
                                     }
                                     self.model.voice = v;
                                 }
                                 if self.model.page == Page::Compact
-                                    && was != (self.model.is_quiet(), self.model.activity())
+                                    && was
+                                        != (
+                                            self.model.is_quiet(),
+                                            self.model.compact_activity(),
+                                            self.model.sides(),
+                                        )
                                 {
                                     self.animate();
                                 }
@@ -1573,6 +1611,11 @@ impl App {
                         tray::CALLBACK => tray.click(self.hwnd, msg.lParam as u32),
                         integration::OPEN_TAB if msg.wParam <= 6 => {
                             self.act(Action::Tab(msg.wParam as u8))
+                        }
+                        integration::SETTING if msg.wParam == 8 => {
+                            if let Some(mode) = Idle::ALL.get(msg.lParam as usize) {
+                                self.act(Action::Idle(*mode));
+                            }
                         }
                         integration::SETTING if msg.lParam == 0 || msg.lParam == 1 => {
                             let on = msg.lParam == 1;
@@ -1611,8 +1654,8 @@ impl App {
             }
             let now = Instant::now();
             if now >= deadline || self.dirty {
-                self.tick(now);
-                self.paint(now)?;
+                let dt = self.tick(now);
+                self.paint(now, dt)?;
                 let interval = self.interval();
                 if now >= deadline && now.duration_since(deadline) < interval / 2 {
                     deadline += interval;

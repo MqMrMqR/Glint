@@ -207,14 +207,24 @@ impl Surface {
     pub fn center_px(&self) -> f32 {
         self.origin.x as f32 + self.canvas.width as f32 * 0.5
     }
-    pub fn cursor(&self, model: &Model) -> Option<(f32, f32)> {
+    fn origin_x(&self, model: &Model, frame: Frame) -> i32 {
+        let center = model
+            .prefs
+            .options
+            .placement
+            .anchor_px(self.screen, self.scale, frame);
+        (center - self.canvas.width as f32 * 0.5).round() as i32
+    }
+    pub fn cursor(&self, model: &Model, frame: Frame) -> Option<(f32, f32)> {
         let mut p = POINT::default();
         if unsafe { GetCursorPos(&mut p) } == 0 || p.y < 0 {
             return None;
         }
-        Some(model.point(
-            (p.x - self.origin.x) as f32 / self.scale,
-            p.y as f32 / self.scale,
+        // Invert the same placement and transform that draw() will use this frame.
+        let x = (p.x - self.origin_x(model, frame)) as f32 / self.scale;
+        Some((
+            (x - WIDTH * 0.5) / frame.zoom + WIDTH * 0.5 - frame.shift,
+            p.y as f32 / (self.scale * frame.zoom),
         ))
     }
     pub fn top_edge(&self, expanded: bool, model: &Model) -> bool {
@@ -239,12 +249,7 @@ impl Surface {
         hot: Action,
         time: &str,
     ) -> Result<()> {
-        let center = model
-            .prefs
-            .options
-            .placement
-            .anchor_px(self.screen, self.scale, frame);
-        self.origin.x = (center - self.canvas.width as f32 * 0.5).round() as i32;
+        self.origin.x = self.origin_x(model, frame);
         let size = SIZE {
             cx: self.canvas.width as i32,
             cy: self.canvas.height as i32,

@@ -17,15 +17,30 @@ Start playback in Spotify or a browser that shares its media session with Window
 - Hover over the artwork to expand the controls. Click the center button to play or pause. Use the arrows to change tracks. Click or drag the timeline to seek. Unavailable controls are dimmed.
 - The six bars follow measured output energy. Glint looks for the playing application's render device, then falls back to the Windows default output. Audio from other apps on the same device may also move the bars. Glint uses a WASAPI loopback stream while playing and discards each packet immediately. If the stream is unavailable it tries the endpoint peak meter. The visualizer never opens a microphone.
 - Track changes move the title and artwork together. Previous and Next use opposite directions. An alert arriving over an expanded player appears below the controls.
-- **Auto-hide** is off by default. When you enable it, the notch and its side islands disappear between events, even during playback, calls and focus sessions. A track change, play or pause, a new speaker or a file drop reveals them for about 2.8 seconds. Alerts and power events follow their own timers. Bring the pointer close to the top at the saved location to reveal the controls. Optional privacy lights stay visible. With Auto-hide off, the compact view stays visible.
+- **Auto-hide** is off by default. When you enable it, the notch and its side islands disappear between events, even during playback, calls and focus sessions. A track change, play or pause, a new speaker or a file drop reveals them for about 2.8 seconds. Alerts and power events follow their own timers. Bring the pointer close to the top at the saved location to reveal the controls. Optional privacy lights stay visible. Turn Auto-hide off to keep ongoing activities visible.
 - **Placement** is saved per user. Drag the compact main island or the top edge of an expanded activity left or right to move the group. The group gently snaps to the center. Side islands snap back to their natural gap when you drag them close to the group. Drag a side activity outward to adjust spacing or across the center to swap sides. Press Esc during the drag to cancel. Use **Settings → Islands → Reset positions** to restore the original layout. The screen edges limit travel so controls remain accessible.
 - Geometry follows a damped spring that preserves velocity on reversal. During transitions the app schedules draws at the primary display's reported refresh rate up to 360 Hz. The compact playback indicator runs at up to 60 Hz.
+
+## Idle island
+
+Right-click the island and open **General → Idle**, or choose **Idle island** in Glint Settings. The same choice applies to Dynamic Island and Notch.
+
+| Mode | What you see |
+| --- | --- |
+| **Blank** | A black island while idle. Playback, calls and active tools use the main island. This is the default. |
+| **Home** | The black center stays at the saved position. Up to two activities appear beside it. Hover over a side to open it and move away to return. |
+| **Hide** | The island slides above the screen when idle. Move the pointer to the top edge at its saved position to bring it back. Playback and calls keep it visible. |
+| **Clock** | The current time while idle. |
+
+A paused player is still available on hover. Paused music, old notifications and a connected accessory by themselves do not keep the island active. A pinned battery, an active timer or items in Drop Shelf count as ongoing activities. Alerts can still appear in every mode.
+
+Home places visible running activities on the sides, even if their usual side setting is Off. Badge and Full keep their chosen sizes. Use **Pages** to hide an activity entirely. **Auto-hide** takes priority in every mode and also hides ongoing activities between events.
 
 ## Pages and controls
 
 Hover over Glint and turn the mouse wheel to switch activities. Most activities use a 376 × 192 logical area. Sound fits the number of selected devices. The page indicator follows the slide and disappears with a single page. The player picks up the cover color in its progress bar and a subtle background gradient. An incoming notification can extend the panel below the controls.
 
-Move away to keep the selected activity in the compact view. Hover again to reopen it. **Synced lyrics** keeps the current line on screen, including after a volume change or alert. Long lines scroll with the track timeline. If Spotify is no longer available, Glint switches to an available activity.
+Move away to keep your page selection. The idle mode controls the compact view when there is no activity. Hover again to reopen it. **Synced lyrics** keeps the current line on screen, including after a volume change or alert. Long lines scroll with the track timeline. If Spotify is no longer available, Glint switches to an available activity.
 
 [Watch the activity transitions](docs/Activities.mp4) · [Watch the track controls](docs/Track-switch.mp4)
 
@@ -101,7 +116,7 @@ The compact music view uses a 196 × 40 logical pill. The two elements retain th
 
 ## Behavior
 
-- **Magnetic edges** pulls just the nearest part of each compact outline toward the pointer. Adjust **Strength** from 10% to 160% or use the switch to turn the effect off. The default strength is 50%.
+- **Magnetic edges** gently pulls the nearest edge toward the pointer as you approach a compact island. When you leave an expanded island, the edge follows the pointer briefly and eases back as the island closes. Adjust **Strength** from 10% to 160% or use the switch to turn the effect off. The default strength is 50%. [Watch the edge follow the pointer](docs/Magnetic-edges.mp4).
 - **Full screen** offers Float or Hide for an application covering the primary display. The default is Hide. Exclusive fullscreen applications can prevent desktop overlays from appearing.
 - **Privacy dots** are opt-in. Amber represents microphone use and green represents camera use. The indicators combine microphone capture session state with read-only Windows capability access timestamps. The lights sit outside the rightmost island, even while settings are open. Auto-hide leaves only the lights visible when a device is active. Use **Brightness** to set their opacity from 10% to 100%. Apps and drivers can leave incomplete or stale usage information. These dots are supplementary and do not control device permissions.
 - **Windows banners → Quiet** uses the system-wide Do not disturb switch in Windows Settings for this session. This can bring Settings to the front. [Priority exceptions still apply](https://support.microsoft.com/en-gb/windows/experience/notifications-and-do-not-disturb-in-windows). Glint leaves an existing quiet session alone. Choose **Restore** to end one started by Glint. On normal exit or loss of notification access, Glint also attempts to restore it. Check Windows Settings after a crash, a manual override or an unsuccessful restore. If the switch is unavailable, **Manage** opens the notification settings. No alerts are deleted.
@@ -129,7 +144,7 @@ In **Settings → Pages**, use the arrows to reorder activities. Click a status 
 
 **Auto** is the default for three pages. Discord appears during a call, Battery when an accessory is present, during a power event or while pinned and Focus during a session. Drop Shelf starts on. Switch it to **Auto** to show it only when it holds files. Use **Settings → Tools** to open a tool directly even when it is idle. The last enabled page stays available if everything else is hidden. Lyrics require Spotify playback.
 
-Hovering a secondary activity previews it temporarily. A deliberate wheel change selects a new compact activity.
+Hovering a secondary activity previews it temporarily. A deliberate wheel change selects the page to reopen. In Home mode the center stays blank.
 
 In **Audio**, select any combination of active inputs and outputs. Use the bottom arrows for more devices. Select **Use default output** to follow the system again. A single remaining device can be replaced by selecting a second and deselecting the first. Choices are saved by endpoint ID in `%LOCALAPPDATA%\Glint\audio.json`. Glint leaves the system's default routing unchanged.
 
@@ -165,4 +180,4 @@ Check **Settings → Privacy & security → Notifications** in Windows if access
 - The optional Quiet action changes Windows Do not disturb for the session. Otherwise Windows controls its own banners. Glint leaves the taskbar layout and startup entries unchanged. The installer offers a desktop shortcut and a tray icon independently.
 - Glint shows the source app's own text and icon when available. It shortens long lines. The interface is in English.
 - Recent alerts stay in memory. Turning off **Notifications** in Glint clears the queue and recent list. The app saves the shape, size, Discord link preference, auto-hide, synced lyrics and notification preferences in `%LOCALAPPDATA%\Glint\preferences.ini`. Media metadata and artwork stay in memory. Glint has no analytics. Network requests cover LRCLIB matching (on by default), Discord authorization and Discord CDN profiles. The tray and local API switches are stored under `HKCU\Software\MqMrMqR\Glint`. The Discord refresh grant uses Windows Credential Manager. Windows notifications use an application logo with a Shell icon fallback. The notification listener API does not expose arbitrary sender images. A unique Discord call name matching a Discord notification title can supply an avatar as described in the setup guide.
-- Glint 0.9.2 is an unsigned Windows x64 build. It was tested on Windows 11. It uses Direct2D and DirectWrite in a non-activating layered Win32 window.
+- Glint 0.9.3 is an unsigned Windows x64 build. It was tested on Windows 11. It uses Direct2D and DirectWrite in a non-activating layered Win32 window.

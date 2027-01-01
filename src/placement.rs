@@ -1,6 +1,6 @@
 //! Horizontal placement at the top edge of the primary display.
 use crate::{
-    islands::{Side, gap, offset},
+    islands::{Side, gap},
     model::*,
     motion::Frame,
 };
@@ -130,7 +130,7 @@ impl Drag {
             let compact = m.origin.map_or_else(|| m.sides(), |o| o.sides);
             let bounds = m.origin.map_or(shape, |o| o.shape);
             let i = compact.iter().position(|s| s.width > 0. && s.id == id)?;
-            let mid = offset(compact, bounds.wing);
+            let mid = m.group_shift(compact, bounds.wing);
             let slot = compact[i];
             mid + (if i == 0 { -1. } else { 1. })
                 * ((bounds.w + slot.width) * 0.5 + gap(bounds.wing) + slot.extra)
@@ -189,8 +189,12 @@ impl Drag {
         } else {
             0.
         };
-        let natural = (shape.w + gap(shape.wing) + far) * 0.5;
-        let extra = (2. * (align(local * sign, natural, 1.) - natural))
+        let (natural, factor) = if m.prefs.idle == Idle::Home {
+            ((shape.w + sides[i].width) * 0.5 + gap(shape.wing), 1.)
+        } else {
+            ((shape.w + gap(shape.wing) + far) * 0.5, 2.)
+        };
+        let extra = (factor * (align(local * sign, natural, 1.) - natural))
             .round()
             .clamp(0., 160.);
         let slots = &mut m.prefs.options.placement.slots;

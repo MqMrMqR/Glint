@@ -659,22 +659,20 @@ fn render_video(activities: bool) -> windows::core::Result<()> {
             } else {
                 Action::None
             };
-            if activities && (366..397).contains(&i) {
-                let d = (i as f32 - 381.).abs() * 3. + 19.;
-                let shape = m.shape();
-                m.magnet(
-                    Some((shape.left() + shape.w + d, shape.y + shape.h * 0.5)),
-                    1. / 60.,
-                );
-            } else if activities {
-                m.magnet(None, 1. / 60.);
-            }
             let mut frame = if activities {
                 animation.sample(&m, now)
             } else {
                 Frame::target(&m, now, 0.)
             };
             frame.shape.y = 15.;
+            if activities {
+                let point = (366..397).contains(&i).then(|| {
+                    let d = (i as f32 - 381.).abs() * 3. + 19.;
+                    let shape = frame.shape;
+                    (shape.left() + shape.w + d, shape.y + shape.h * 0.5)
+                });
+                m.magnet(point, frame, 1. / 60.);
+            }
             view::render(&mut canvas, &m, frame, hot, "09:41", &mut pixels)?;
             let row = canvas.width as usize * 4;
             let width = if activities { 1408 } else { 896 };

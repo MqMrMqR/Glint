@@ -52,7 +52,7 @@ pub fn render(
     let wash = if let Some(p) = m.media.as_ref()
         && (m.page == Page::Player
             || f.previous == Some(Page::Player)
-            || (m.page == Page::Compact && m.activity() == Page::Player))
+            || (m.page == Page::Compact && m.compact_activity() == Page::Player))
     {
         let progress = track_progress(m, f);
         let color = album_color(m, p, smooth((progress - 0.09) / 0.52));
@@ -90,7 +90,7 @@ pub fn render(
         )?;
         return c.finish(pixels);
     }
-    if m.activity() == Page::Lyrics
+    if m.compact_activity() == Page::Lyrics
         && matches!(
             (f.previous, m.page),
             (Some(Page::Compact), Page::Lyrics) | (Some(Page::Lyrics), Page::Compact)
@@ -174,7 +174,7 @@ fn draw_page(
     c.opacity = alpha * scale;
     match page {
         Page::Compact if f.launch.is_some() => {}
-        Page::Compact if m.activity() != Page::Player => {
+        Page::Compact if m.compact_activity() != Page::Player => {
             panels::compact(c, m, f, target, time)?;
         }
         Page::Player | Page::Compact if m.media.is_some() => {
@@ -804,7 +804,7 @@ fn inbox(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
 fn option(c: &mut Canvas, style: Style, selected: bool, hot: Action, zoom: f32) -> Result<()> {
     let notch = style == Style::Notch;
     let x = if notch { 18. } else { 195. };
-    let area = [x, 56., 167., 88.];
+    let area = [x, 56., 167., 77.];
     let hover = hot == Action::Select(style);
     c.fill(
         area,
@@ -824,29 +824,29 @@ fn option(c: &mut Canvas, style: Style, selected: bool, hot: Action, zoom: f32) 
         if selected { 1.6 } else { 1. },
     );
     let center = x + 83.5;
-    c.tile([center - 43., 68., 86., 42.], 8., 0xa3d9ff, 0x3856b2)?;
-    c.border([center - 43., 68., 86., 42.], 8., 0xffffff, 0.25, 1.);
+    c.tile([center - 43., 63., 86., 39.], 8., 0xa3d9ff, 0x3856b2)?;
+    c.border([center - 43., 63., 86., 39.], 8., 0xffffff, 0.25, 1.);
     if notch {
         c.fill(
-            [center - 17. * zoom, 68., 34. * zoom, 10. * zoom],
+            [center - 17. * zoom, 63., 34. * zoom, 10. * zoom],
             4. * zoom,
             0x050507,
         );
         c.fill(
-            [center - 17. * zoom, 68., 34. * zoom, 5. * zoom],
+            [center - 17. * zoom, 63., 34. * zoom, 5. * zoom],
             0.,
             0x050507,
         );
     } else {
         c.fill(
-            [center - 16. * zoom, 72., 32. * zoom, 8. * zoom],
+            [center - 16. * zoom, 67., 32. * zoom, 8. * zoom],
             4. * zoom,
             0x050507,
         );
     }
     c.text(
         if notch { "Notch" } else { "Dynamic Island" },
-        [x, 113., 167., 24.],
+        [x, 104., 167., 23.],
         13.,
         Bold,
         if selected { 0xaad5ff } else { WHITE },
@@ -873,20 +873,20 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
     let progress = (size - MIN_SIZE) as f32 / (MAX_SIZE - MIN_SIZE) as f32;
     let fill = SIZE_WIDTH * progress;
     let active = matches!(hot, Action::Size(_));
-    c.text("Size", [23., 151., 60., 38.], 14., Bold, WHITE, Start)?;
+    c.text("Size", [23., 134., 60., 38.], 14., Bold, WHITE, Start)?;
     c.text(
         &format!("{size}%"),
-        [305., 151., 52., 38.],
+        [305., 134., 52., 38.],
         14.,
         Bold,
         if active { 0x78bdff } else { WHITE },
         End,
     )?;
-    c.fill([SIZE_LEFT, 168., SIZE_WIDTH, 5.], 2.5, 0x39393e);
-    c.fill([SIZE_LEFT, 168., fill.max(4.), 5.], 2.5, BLUE);
+    c.fill([SIZE_LEFT, 150., SIZE_WIDTH, 5.], 2.5, 0x39393e);
+    c.fill([SIZE_LEFT, 150., fill.max(4.), 5.], 2.5, BLUE);
     c.circle(
         SIZE_LEFT + fill,
-        170.5,
+        152.5,
         if active { 11. } else { 9. },
         WHITE,
         1.,
@@ -898,7 +898,36 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
         Access::Denied => ("Allow access in Windows Settings", 0x70b5ff),
         Access::Unavailable => ("Unavailable. Click to retry.", 0xffb35c),
     };
-    c.fill([17., 193., 346., 180.], 19., 0x19191c);
+    c.text("Idle", [23., 171., 52., 34.], 14., Bold, WHITE, Start)?;
+    c.fill([78., 172., 284., 32.], 16., 0x1c1c1f);
+    for (i, mode) in Idle::ALL.into_iter().enumerate() {
+        let area = [80. + 71. * i as f32, 174., 67., 28.];
+        let selected = m.prefs.idle == mode;
+        let hovered = hot == Action::Idle(mode);
+        if selected || hovered {
+            c.fill(area, 14., if selected { 0x414145 } else { 0x303033 });
+        }
+        c.text(
+            mode.label(),
+            area,
+            12.5,
+            Bold,
+            if selected || hovered { WHITE } else { 0xb3b3b9 },
+            Middle,
+        )?;
+    }
+    let caption = match if let Action::Idle(mode) = hot {
+        mode
+    } else {
+        m.prefs.idle
+    } {
+        Idle::Blank => "Show a black island when nothing is active.",
+        Idle::Home => "Keep the center black and show activities beside it.",
+        Idle::Hide => "Slide up when idle. Hover at the top to reveal.",
+        Idle::Clock => "Show the time when nothing is active.",
+    };
+    c.text(caption, [16., 204., 348., 19.], 11.4, Medium, GRAY, Middle)?;
+    c.fill([17., 223., 346., 156.], 18., 0x19191c);
     let options = [
         (
             "Notifications",
@@ -909,7 +938,7 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
         ),
         (
             "Auto-hide",
-            "Show briefly on changes or hover",
+            "Hide even during playback or calls",
             Action::AutoHide,
             m.prefs.hide,
             GRAY,
@@ -936,7 +965,7 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
         ),
     ];
     for (i, (label, detail, action, on, tint)) in options.into_iter().enumerate() {
-        let y = 193. + 45. * i as f32;
+        let y = 223. + 39. * i as f32;
         if i > 0 {
             c.fill([31., y, 316., 0.65], 0., 0x343438);
         }
@@ -945,7 +974,7 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
             let w = if on { 96. } else { 83. };
             let x = 350. - w;
             c.fill(
-                [x, y + 9., w, 28.],
+                [x, y + 5.5, w, 28.],
                 14.,
                 if hover {
                     0x454550
@@ -963,7 +992,7 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
                 } else {
                     "Connect"
                 },
-                [x, y + 8., w, 28.],
+                [x, y + 5., w, 28.],
                 13.,
                 Bold,
                 if on { WHITE } else { 0x79bbff },
@@ -976,15 +1005,15 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
                 (false, true) => 0x58585c,
                 _ => 0x39393d,
             };
-            c.fill([307., y + 10., 43., 25.], 12.5, tint);
-            c.circle(if on { 337.5 } else { 319.5 }, y + 22.5, 10., WHITE, 1.);
+            c.fill([307., y + 7., 43., 25.], 12.5, tint);
+            c.circle(if on { 337.5 } else { 319.5 }, y + 19.5, 10., WHITE, 1.);
         }
-        c.text(label, [31., y + 3., 215., 21.], 14., Bold, WHITE, Start)?;
+        c.text(label, [31., y + 1., 215., 20.], 13.5, Bold, WHITE, Start)?;
         c.text(
             detail,
             [
                 31.,
-                y + 22.,
+                y + 18.,
                 if action == Action::Connect {
                     218.
                 } else {
@@ -1010,10 +1039,10 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
         } else {
             0x242426
         };
-        c.fill([x, 382., w, 33.], 16.5, tint);
+        c.fill([x, 385., w, 31.], 16.5, tint);
         c.text(
             label,
-            [x, 381., w, 33.],
+            [x, 384., w, 31.],
             14.,
             Bold,
             if hot == Action::Quit && !primary {
@@ -1084,6 +1113,65 @@ pub fn preview_airpods(devices: Vec<crate::batteries::Device>) -> Result<()> {
 mod tests {
     use super::*;
     use windows::Win32::System::WinRT::*;
+    #[test]
+    fn resting_island_pixels() -> Result<()> {
+        unsafe {
+            RoInitialize(RO_INIT_MULTITHREADED)?;
+        }
+        let mut c = Canvas::new(2.)?;
+        let mut pixels = vec![0; (c.width * c.height * 4) as usize];
+        let now = std::time::Instant::now();
+        for style in [Style::Island, Style::Notch] {
+            let mut m = Model::new(Preferences {
+                style,
+                ..Default::default()
+            });
+            m.media = Some(crate::fixtures::sample());
+            for (idle, playing, label) in [
+                (Idle::Blank, false, "Blank"),
+                (Idle::Clock, false, "Clock"),
+                (Idle::Hide, false, "Hide"),
+                (Idle::Home, true, "Home"),
+                (Idle::Home, true, "HomePair"),
+            ] {
+                m.prefs.idle = idle;
+                m.media.as_mut().unwrap().playing = playing;
+                if label == "HomePair" {
+                    m.voice.since = Some(now);
+                    m.voice.room = Some("Studio".into());
+                }
+                let f = Frame::target(&m, now, 1.);
+                render(&mut c, &m, f, Action::None, "09:41", &mut pixels)?;
+                if idle == Idle::Hide {
+                    assert!(pixels.iter().all(|v| *v == 0));
+                    continue;
+                }
+                let sx = c.width as usize / 2;
+                let sy = ((f.shape.y + f.shape.h / 2.) * 2.) as usize;
+                let lit = (sy - 16..sy + 16).any(|y| {
+                    (sx - 65..sx + 65).any(|x| {
+                        let i = (y * c.width as usize + x) * 4;
+                        pixels[i..i + 3].iter().any(|&v| v > 32)
+                    })
+                });
+                assert_eq!(lit, idle == Idle::Clock);
+                assert!(pixels[(sy * c.width as usize + sx) * 4 + 3] > 250);
+                if std::env::var_os("GLINT_SNAPSHOTS").is_some() {
+                    save_preview(
+                        &format!("target/{style:?}-Idle{label}.png"),
+                        &c,
+                        &pixels,
+                        if playing { 1184 } else { 420 },
+                        126,
+                    );
+                }
+            }
+        }
+        unsafe {
+            RoUninitialize();
+        }
+        Ok(())
+    }
     #[test]
     fn draw_states_and_check_alpha() -> Result<()> {
         unsafe {

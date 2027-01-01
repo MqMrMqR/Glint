@@ -236,9 +236,8 @@ impl Canvas {
     }
     pub fn tinted_surface(&self, shape: Shape, pull: crate::magnet::Pull, tint: u32) -> Result<()> {
         let (w, h, k) = (shape.w, shape.h, shape.wing);
-        let radius = (h / 2.).min(38. - 10. * k);
-        let r = radius - (h * 0.12).min(3.) * k;
-        let top = radius * (1. - k);
+        let r = shape.bottom_radius();
+        let top = shape.radius() * (1. - k);
         let ear = (h * 0.31).min(13.) * k;
         let cy = top + ear;
         let u = top - ear;
@@ -247,7 +246,7 @@ impl Canvas {
         let t = 0.57;
         let mut from = (u, 0.);
         let warp = |x, y| {
-            let (x, y) = pull.warp(x, y, k);
+            let (x, y) = pull.warp(x, y, shape);
             point(x, y)
         };
         unsafe {

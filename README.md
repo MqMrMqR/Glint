@@ -21,7 +21,7 @@ Hover to expand. Scroll to switch. Right-click for settings.
 
 <div align="center">
 
-[Watch the 17-second tour at 60 fps](https://github.com/MqMrMqR/Glint/releases/latest/download/Glint-Tour.mp4) · [Track transitions](docs/Track-switch.mp4) · [Tools in motion](docs/Tools.mp4)
+[Watch the 17-second tour at 60 fps](https://github.com/MqMrMqR/Glint/releases/latest/download/Glint-Tour.mp4) · [Track transitions](docs/Track-switch.mp4) · [Tools in motion](docs/Tools.mp4) · [Magnetic edges](docs/Magnetic-edges.mp4)
 
 </div>
 
@@ -52,6 +52,12 @@ Control Spotify, YouTube and other players that share a Windows media session. T
 | ![A blue word on an otherwise white line](docs/Island-Lyrics.png) | ![Two speakers and one microphone](docs/Island-Volume3.png) |
 
 **Synced lyrics** is on by default. Glint checks for a local LRC file first. For online matching it sends Spotify track details to LRCLIB. [Change matching and word emphasis](Guide.md#spotify-lyrics).
+
+## Choose the idle view
+
+<p align="center"><img width="592" src="docs/Island-IdleHomePair.png" alt="A blank home island between music and a call"></p>
+
+**General → Idle** lets you keep the island black, place activities on either side of a permanent black center, hide it above the screen when idle or show the time. [Compare idle modes](Guide.md#idle-island).
 
 ## Check your batteries
 

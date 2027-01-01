@@ -2,6 +2,9 @@
 #![allow(non_snake_case)]
 //! Standalone, keyboard-accessible Windows settings. Glint remains the sole
 //! writer of preferences.ini so edits never replace a running user's layout.
+#[path = "../idle.rs"]
+mod idle;
+use idle::Idle;
 #[path = "../integration.rs"]
 mod integration;
 use std::{
@@ -37,7 +40,7 @@ fn engine() -> Option<HWND> {
     }
     None
 }
-fn preferences() -> [bool; 7] {
+fn preferences() -> ([bool; 7], Idle) {
     let path = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
         .join("Glint")
         .join("preferences.ini");
@@ -48,18 +51,30 @@ fn preferences() -> [bool; 7] {
             .find(|(k, _)| *k == key)
             .map_or(default, |(_, v)| v == value)
     };
-    [
-        yes("style", "island", true),
-        yes("auto_hide", "on", false),
-        yes("hide_full", "true", true),
-        yes("chime", "true", true),
-        yes("lyrics", "on", true),
-        integration::tray(),
-        integration::events(),
-    ]
+    let idle = data
+        .lines()
+        .find_map(|line| line.strip_prefix("idle="))
+        .map(Idle::parse)
+        .unwrap_or_default();
+    (
+        [
+            yes("style", "island", true),
+            yes("auto_hide", "on", false),
+            yes("hide_full", "true", true),
+            yes("chime", "true", true),
+            yes("lyrics", "on", true),
+            integration::tray(),
+            integration::events(),
+        ],
+        idle,
+    )
 }
 fn refresh(hwnd: HWND) {
-    for (i, checked) in preferences().into_iter().enumerate() {
+    let (flags, idle) = preferences();
+    unsafe {
+        SendMessageW(GetDlgItem(hwnd, 8), CB_SETCURSEL, idle as usize, 0);
+    }
+    for (i, checked) in flags.into_iter().enumerate() {
         unsafe {
             SendMessageW(
                 GetDlgItem(hwnd, i as i32 + 1),
@@ -83,7 +98,10 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
                     DestroyWindow(hwnd);
                     return 0;
                 }
-                let state = SendMessageW(l as HWND, BM_GETCHECK, 0, 0) == 1;
+                if id == 8 && w >> 16 != CBN_SELCHANGE as usize {
+                    return 0;
+                }
+                let state = id <= 7 && SendMessageW(l as HWND, BM_GETCHECK, 0, 0) == 1;
                 if id == 6 || id == 7 {
                     let key = if id == 6 {
                         integration::TRAY
@@ -108,6 +126,12 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
                         }
                         6 | 7 => {
                             PostMessageW(main, integration::REFRESH, 0, 0);
+                        }
+                        8 => {
+                            let mode = SendMessageW(l as HWND, CB_GETCURSEL, 0, 0);
+                            if Idle::ALL.get(mode as usize).is_some() {
+                                PostMessageW(main, integration::SETTING, id, mode);
+                            }
                         }
                         20..=26 => {
                             PostMessageW(main, integration::OPEN_TAB, id - 20, 0);
@@ -160,7 +184,7 @@ fn main() {
         let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         let mut rect = RECT {
             right: 514,
-            bottom: 558,
+            bottom: 594,
             ..Default::default()
         };
         AdjustWindowRect(&mut rect, style, 0);
@@ -204,7 +228,12 @@ fn main() {
         let title = font(26, true);
         let section = font(16, true);
         let child = |id: usize, text: &str, x, y, cx, cy, f: HFONT| {
-            let (class, flags) = if id == 0 {
+            let (class, flags) = if id == 8 {
+                (
+                    w!("COMBOBOX"),
+                    WS_TABSTOP | CBS_DROPDOWNLIST as u32 | WS_VSCROLL,
+                )
+            } else if id == 0 {
                 (w!("STATIC"), 0)
             } else {
                 (
@@ -257,12 +286,23 @@ fn main() {
         {
             child(i + 1, name, 26, 118 + 28 * i as i32, 460, 25, body);
         }
-        child(0, "Windows and integrations", 25, 271, 464, 25, section);
+        child(0, "Idle island", 26, 264, 121, 24, body);
+        let choices = child(8, "", 148, 260, 340, 160, body);
+        for (mode, detail) in Idle::ALL.into_iter().zip([
+            "Black when idle",
+            "Keep activities on the sides",
+            "Slide away when idle",
+            "Show time when idle",
+        ]) {
+            let label = wide(&format!("{}  ·  {}", mode.label(), detail));
+            SendMessageW(choices, CB_ADDSTRING, 0, label.as_ptr() as isize);
+        }
+        child(0, "Windows and integrations", 25, 307, 464, 25, section);
         child(
             6,
             "Show the Glint icon in the system tray",
             26,
-            301,
+            337,
             463,
             25,
             body,
@@ -271,7 +311,7 @@ fn main() {
             7,
             "Allow local apps to send events (API)",
             26,
-            329,
+            365,
             463,
             25,
             body,
@@ -280,12 +320,12 @@ fn main() {
             0,
             "Any local app in your session can send display text when enabled.",
             26,
-            357,
+            393,
             474,
             25,
             body,
         );
-        child(0, "Open in the island", 25, 395, 450, 25, section);
+        child(0, "Open in the island", 25, 431, 450, 25, section);
         for (i, label) in [
             "General",
             "Islands",
@@ -303,7 +343,7 @@ fn main() {
                 if i == 7 { 30 } else { 20 + i },
                 label,
                 24 + 118 * (i as i32 % 4),
-                424 + 38 * (i as i32 / 4),
+                460 + 38 * (i as i32 / 4),
                 111,
                 32,
                 body,
@@ -313,12 +353,12 @@ fn main() {
             0,
             concat!("Glint  ", env!("CARGO_PKG_VERSION")),
             25,
-            516,
+            552,
             250,
             24,
             body,
         );
-        child(40, "Done", 378, 508, 111, 32, body);
+        child(40, "Done", 378, 544, 111, 32, body);
         refresh(hwnd);
         ShowWindow(hwnd, SW_SHOWNORMAL);
         SetFocus(GetDlgItem(hwnd, 1));

@@ -30,10 +30,14 @@ impl Side {
 }
 impl Model {
     pub fn live_base(&self) -> bool {
-        self.media.as_ref().is_some_and(|p| p.playing)
-            || self.voice.since.is_some()
-            || self.live_tools().next().is_some()
-            || !self.prefs.hide
+        self.has_activity() || (!self.prefs.hide && self.prefs.idle != Idle::Hide)
+    }
+    pub fn group_shift(&self, sides: [Side; 2], wing: f32) -> f32 {
+        if self.prefs.idle == Idle::Home {
+            0.
+        } else {
+            offset(sides, wing)
+        }
     }
     pub fn event_only(&self) -> Option<f32> {
         if let Some((id, _)) = self.flash
@@ -54,16 +58,37 @@ impl Model {
         if self.page != Page::Compact || self.event_only().is_some() || !self.live_base() {
             return result;
         }
-        let a = self.activity();
-        let modes = self.prefs.options.layouts;
+        let a = self.compact_activity();
+        let home = self.prefs.idle == Idle::Home;
+        let mut modes = self.prefs.options.layouts;
+        // Home sends the primary activities to the sides without changing
+        // saved split preferences. Hidden pages remain hidden.
+        if home {
+            for id in [
+                MUSIC,
+                CALL,
+                crate::tools::BAT,
+                crate::tools::FOCUS,
+                crate::tools::FILES,
+            ] {
+                if !modes[id].split() {
+                    modes[id] = Mode::Full;
+                }
+            }
+            if (self.selection == Some(Page::Lyrics) || !self.prefs.options.visible[MUSIC])
+                && !modes[LYRICS].split()
+            {
+                modes[LYRICS] = Mode::Full;
+            }
+        }
         let pins = [
             (
                 LYRICS,
-                a != Page::Lyrics && self.pages().contains(&Page::Lyrics),
+                a != Page::Lyrics && self.playing() && self.pages().contains(&Page::Lyrics),
             ),
             (
                 MUSIC,
-                a != Page::Player && self.media.is_some() && self.prefs.options.visible[MUSIC],
+                a != Page::Player && self.playing() && self.prefs.options.visible[MUSIC],
             ),
             (
                 CALL,
@@ -101,6 +126,12 @@ impl Model {
             .options
             .placement
             .arrange(&mut result, shape.w, shape.wing, self.zoom());
+        if home {
+            let limit = (WIDTH / self.zoom() - shape.w) * 0.5 - gap(shape.wing) - 42.;
+            for side in &mut result {
+                side.extra = side.extra.min((limit - side.width).max(0.));
+            }
+        }
         result
     }
     pub fn side_at(&self, x: f32, y: f32) -> Option<usize> {
@@ -146,7 +177,7 @@ pub fn depart(c: &mut Canvas, m: &Model, f: Frame) -> Result<()> {
     }
     let b = o.shape;
     let scale = 1. - t * 0.36;
-    let mid = offset(o.sides, b.wing);
+    let mid = m.group_shift(o.sides, b.wing);
     for slot in [None, Some(0), Some(1)] {
         if slot == o.slot {
             continue;
@@ -175,7 +206,7 @@ pub fn depart(c: &mut Canvas, m: &Model, f: Frame) -> Result<()> {
         )?;
         if let Some(i) = slot {
             item(c, m, f, o.sides[i].id, w, b.h)?;
-        } else if m.activity() == Page::Player {
+        } else if m.compact_activity() == Page::Player {
             if let Some(img) = m.media.as_ref().and_then(|p| p.track.art.as_ref()) {
                 c.artwork(img, [10., (b.h - 24.) / 2., 24., 24.], 6.)?;
             }
@@ -196,7 +227,7 @@ pub fn depart(c: &mut Canvas, m: &Model, f: Frame) -> Result<()> {
 pub fn draw(c: &mut Canvas, m: &Model, f: Frame) -> Result<()> {
     let shape = f.shape;
     let selected = m.sides();
-    let compact_h = 40. - 3. * shape.wing;
+    let compact_h = (40. - 3. * shape.wing).min(shape.h);
     for (i, side) in f.sides.iter().enumerate() {
         if side.width < 2. {
             continue;
@@ -250,7 +281,8 @@ pub fn dot_origin(m: &Model, f: Frame) -> Option<(f32, f32)> {
     let side = span(f.sides[1], shape.wing);
     let edge = (shape.w + side + m.pulls[2].dx.max(0.)).max(shape.w + m.pulls[0].dx.max(0.));
     let x = f.launch.map_or(edge, |(o, k)| {
-        let end = o.shape.w / 2. + offset(o.sides, o.shape.wing) + span(o.sides[1], o.shape.wing);
+        let end =
+            o.shape.w / 2. + m.group_shift(o.sides, o.shape.wing) + span(o.sides[1], o.shape.wing);
         edge.max(shape.w / 2. + (end - f.shift) * (1. - k))
     }) + 13.;
     let y = (shape.y + shape.h.min(40.) * 0.5).max(if m.prefs.style == Style::Notch {

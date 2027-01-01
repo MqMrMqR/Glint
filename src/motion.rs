@@ -1,7 +1,7 @@
 use crate::model::{Model, Page, Shape};
 use std::time::Instant;
 
-use crate::islands::{Side, gap, offset};
+use crate::islands::{Side, gap};
 #[derive(Clone, Copy)]
 pub struct Origin {
     pub center: f32,
@@ -17,7 +17,7 @@ impl Origin {
         let shape = m.shape();
         let sides = m.sides();
         let slot = id.and_then(|k| sides.iter().position(|s| s.width > 0. && s.id == k));
-        let center = offset(sides, shape.wing)
+        let center = m.group_shift(sides, shape.wing)
             + slot.map_or(0., |i| {
                 (if i == 0 { -1. } else { 1. })
                     * ((shape.w + sides[i].width) * 0.5 + gap(shape.wing) + sides[i].extra)
@@ -40,7 +40,7 @@ pub fn center(m: &Model) -> f32 {
     {
         return o.target_x(m.zoom());
     }
-    offset(m.sides(), m.shape().wing)
+    m.group_shift(m.sides(), m.shape().wing)
 }
 #[derive(Clone, Copy)]
 pub struct Frame {
@@ -59,7 +59,15 @@ impl Frame {
     pub fn target(model: &Model, now: Instant, _phase: f32) -> Self {
         let mut shape = model.shape();
         let hidden = model.is_quiet();
-        if hidden {
+        if hidden
+            && model.prefs.idle == crate::idle::Idle::Hide
+            && !model.prefs.hide
+            && !model.fullscreen
+        {
+            // Travel beyond the top edge at full height instead of pinching
+            // the resting pill into a short strip.
+            shape.y = -shape.h - 4.;
+        } else if hidden {
             shape.w = 74.;
             shape.h = 10.;
             shape.y = -10.;
@@ -253,7 +261,7 @@ impl Motion {
             }
         }
         if self.dock.is_none() {
-            f.shift = offset(f.sides, f.shape.wing)
+            f.shift = m.group_shift(f.sides, f.shape.wing)
         }
         f
     }
@@ -319,5 +327,45 @@ fn satellite_expands_in_place_and_returns() {
             assert_eq!(closed.sides, m.sides());
             assert_eq!(closed.shift, compact);
         }
+    }
+}
+#[test]
+fn home_anchor_survives_peek_and_hide_slides_past_edge() {
+    use crate::{model::*, options::*};
+    use std::time::Duration;
+    for style in [Style::Island, Style::Notch] {
+        let mut m = Model::new(Preferences {
+            style,
+            idle: Idle::Home,
+            ..Default::default()
+        });
+        m.media = Some(crate::fixtures::sample());
+        assert_eq!(m.compact_activity(), Page::Compact);
+        let sides = m.sides();
+        assert_eq!(sides[0].id, MUSIC);
+        assert!(sides[0].width > 0.);
+        assert_eq!(center(&m), 0.);
+        let mut motion = Motion::new(&m);
+        let t = Instant::now();
+        let side_x = m.shape().left() - gap(m.shape().wing) - sides[0].width * 0.5;
+        assert_eq!(m.hit(side_x, m.shape().y + 16.), Action::Side(MUSIC));
+        m.peek(MUSIC);
+        motion.retarget_at(m.page, t);
+        assert_eq!(m.page, Page::Player);
+        assert_eq!(motion.sample(&m, t).shift, side_x - WIDTH * 0.5);
+        motion.sample(&m, t + Duration::from_secs(1));
+        m.close();
+        motion.retarget_at(m.page, t + Duration::from_secs(1));
+        let back = motion.sample(&m, t + Duration::from_secs(2));
+        assert_eq!(back.shift, 0.);
+        assert_eq!(back.sides, sides);
+        m.prefs.idle = Idle::Hide;
+        m.media = None;
+        motion.retarget_at(m.page, t + Duration::from_secs(2));
+        let mid = motion.sample(&m, t + Duration::from_millis(2050));
+        assert!(mid.shape.y < back.shape.y && mid.visibility > 0. && mid.visibility < 1.);
+        let closed = motion.sample(&m, t + Duration::from_secs(3));
+        assert!(closed.shape.y + closed.shape.h <= 0.);
+        assert_eq!(closed.visibility, 0.);
     }
 }

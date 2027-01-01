@@ -7,6 +7,10 @@
 
 The first banner explains how to open settings. **Right-click the island** at the top of the primary display. You can also open **Glint Settings** from Start or run `Glint-Settings.exe`. Open **General** for the full appearance panel. Use **Test alert** to preview a notification.
 
+## Choose what appears when idle
+
+Open **General → Idle**. **Blank** is the default black island. **Home** keeps the center black and places activities beside it. **Hide** slides the island above the screen when idle. Hover near its saved top edge to reveal it. **Clock** shows the time instead. Keep **Auto-hide** off to leave ongoing playback and calls visible.
+
 ## Try a song
 
 1. Start a track in Spotify or a supported browser. Hover over the cover to expand it.

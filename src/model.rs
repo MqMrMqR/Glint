@@ -1,3 +1,4 @@
+pub use crate::idle::Idle;
 use crate::{
     audio::Volume,
     discord::Voice,
@@ -38,6 +39,7 @@ pub struct Preferences {
     pub style: Style,
     pub enabled: bool,
     pub hide: bool,
+    pub idle: Idle,
     pub lyrics: bool,
     pub discord: bool,
     pub size: u8,
@@ -50,6 +52,7 @@ impl Default for Preferences {
             style: Style::Island,
             enabled: true,
             hide: false,
+            idle: Idle::default(),
             lyrics: true,
             discord: false,
             size: 100,
@@ -80,6 +83,7 @@ impl Preferences {
                         prefs.size = n.clamp(MIN_SIZE, MAX_SIZE);
                     }
                 }
+                _ if line.starts_with("idle=") => prefs.idle = Idle::parse(&line[5..]),
                 "auto_hide=on" => prefs.hide = true,
                 "auto_hide=off" => prefs.hide = false,
                 "notifications=off" => prefs.enabled = false,
@@ -106,6 +110,7 @@ impl Preferences {
             "notch"
         };
         let listen = if self.enabled { "on" } else { "off" };
+        let idle = self.idle.label();
         let hide = if self.hide { "on" } else { "off" };
         let lyrics = if self.lyrics { "on" } else { "off" };
         let discord = if self.discord { "on" } else { "off" };
@@ -113,7 +118,7 @@ impl Preferences {
         fs::write(
             path,
             format!(
-                "style={shape}\nnotifications={listen}\nauto_hide={hide}\nlyrics={lyrics}\ndiscord={discord}\ndiscord_rpc=true\nsize={size}\n{}",
+                "style={shape}\nnotifications={listen}\nauto_hide={hide}\nidle={idle}\nlyrics={lyrics}\ndiscord={discord}\ndiscord_rpc=true\nsize={size}\n{}",
                 self.options.save()
             ),
         )
@@ -187,6 +192,7 @@ pub enum Action {
     Select(Style),
     Toggle,
     AutoHide,
+    Idle(Idle),
     ToggleLyrics,
     OpenVolume,
     Mute,
@@ -232,6 +238,12 @@ pub struct Shape {
 }
 
 impl Shape {
+    pub fn radius(self) -> f32 {
+        (self.h * 0.5).min(38. - 10. * self.wing)
+    }
+    pub fn bottom_radius(self) -> f32 {
+        self.radius() - (self.h * 0.12).min(3.) * self.wing
+    }
     pub fn left(self) -> f32 {
         (WIDTH - self.w) * 0.5
     }
@@ -264,6 +276,7 @@ pub struct Model {
     pub tab: u8,
     pub tools: crate::tools::Activities,
     pub pulls: [crate::magnet::Pull; 3],
+    pub pull_exit: Option<Instant>,
     pub setup_message: &'static str,
     pub devices: crate::audio::Mixer,
     pub device_start: usize,
@@ -304,6 +317,7 @@ impl Model {
             tab: 0,
             tools: Default::default(),
             pulls: Default::default(),
+            pull_exit: None,
             setup_message: "",
             devices: Default::default(),
             device_start: 0,
@@ -367,6 +381,31 @@ impl Model {
         }
         false
     }
+    pub fn playing(&self) -> bool {
+        self.media.as_ref().is_some_and(|p| p.playing)
+    }
+    pub fn has_activity(&self) -> bool {
+        use crate::options::{CALL, LYRICS, MUSIC};
+        let visible = self.prefs.options.visible;
+        (self.playing()
+            && (visible[MUSIC]
+                || (visible[LYRICS]
+                    && self
+                        .media
+                        .as_ref()
+                        .is_some_and(|p| p.track.source == "Spotify"))))
+            || (visible[CALL] && self.voice.since.is_some())
+            || self.live_tools().next().is_some()
+    }
+    // The compact surface can be empty while the last page is still available
+    // on hover, including the controls for a paused media session.
+    pub fn compact_activity(&self) -> Page {
+        if self.prefs.idle == Idle::Home || !self.has_activity() {
+            Page::Compact
+        } else {
+            self.activity()
+        }
+    }
     pub fn is_quiet(&self) -> bool {
         if self.fullscreen && self.page != Page::Settings {
             return true;
@@ -376,14 +415,13 @@ impl Model {
             && self.active.is_none()
             && !(self.volume_flash.is_some()
                 && self.prefs.options.layouts[crate::options::SOUND].split())
-            && self.prefs.hide
+            && (self.prefs.hide || (self.prefs.idle == Idle::Hide && !self.has_activity()))
             && self.reveal_until.is_none()
             && self.tools.alert_until.is_none()
     }
     pub fn activity(&self) -> Page {
-        if self.media.is_none()
+        if !self.playing()
             && self.voice.since.is_none()
-            && self.prefs.hide
             && let Some(id) = self.live_tools().next()
             && !self.selection.is_some_and(|p| {
                 self.live_tools()
@@ -527,7 +565,14 @@ impl Model {
                         wing: if notch { 1. } else { 0. },
                     };
                 }
-                match self.activity() {
+                match self.compact_activity() {
+                    Page::Compact if self.prefs.idle != Idle::Clock => {
+                        if notch {
+                            (136., 33.)
+                        } else {
+                            (122., 35.)
+                        }
+                    }
                     Page::Lyrics => (302., h),
                     Page::Volume => (self.devices.compact_width(), h),
                     Page::Discord => (216., h),
@@ -664,22 +709,25 @@ impl Model {
                     Action::None
                 }
             }
-            Page::Settings if (56.0..144.).contains(&y) && (18.0..185.).contains(&x) => {
+            Page::Settings if (56.0..134.).contains(&y) && (18.0..185.).contains(&x) => {
                 Action::Select(Style::Notch)
             }
-            Page::Settings if (56.0..144.).contains(&y) && (195.0..362.).contains(&x) => {
+            Page::Settings if (56.0..134.).contains(&y) && (195.0..362.).contains(&x) => {
                 Action::Select(Style::Island)
             }
             Page::Settings
-                if (148.0..193.).contains(&y)
+                if (134.0..172.).contains(&y)
                     && (SIZE_LEFT - 12. ..SIZE_LEFT + SIZE_WIDTH + 12.).contains(&x) =>
             {
                 Action::Size(self.size_at(x + shape.left()))
             }
-            Page::Settings if (193.0..238.).contains(&y) => Action::Toggle,
-            Page::Settings if (238.0..283.).contains(&y) => Action::AutoHide,
-            Page::Settings if (283.0..328.).contains(&y) => Action::ToggleLyrics,
-            Page::Settings if (328.0..374.).contains(&y) => Action::Connect,
+            Page::Settings if (172.0..205.).contains(&y) && (78. ..362.).contains(&x) => {
+                Action::Idle(Idle::ALL[((x - 78.) / 71.) as usize])
+            }
+            Page::Settings if (223.0..262.).contains(&y) => Action::Toggle,
+            Page::Settings if (262.0..301.).contains(&y) => Action::AutoHide,
+            Page::Settings if (301.0..340.).contains(&y) => Action::ToggleLyrics,
+            Page::Settings if (340.0..379.).contains(&y) => Action::Connect,
             Page::Settings if (379.0..414.).contains(&y) && (18.0..274.).contains(&x) => {
                 Action::Preview
             }
@@ -728,6 +776,9 @@ impl Model {
     }
     pub fn close(&mut self) {
         self.origin = None;
+        if self.prefs.idle == Idle::Hide && !self.prefs.hide {
+            self.reveal_until = None;
+        }
         // Clearing the last file or resetting a timer retires that page.
         // A later session should not take over the user's primary activity.
         if let Some(page @ (Page::Shelf | Page::Focus | Page::Battery)) = self.selection
@@ -1037,5 +1088,101 @@ mod customization_tests {
         assert_eq!(m.event_only(), None);
         m.privacy = [false, false];
         assert!(m.is_quiet());
+    }
+}
+#[cfg(test)]
+mod idle_tests {
+    use super::*;
+    use crate::options::*;
+    #[test]
+    fn resting_island_does_not_forget_the_last_page() {
+        for style in [Style::Notch, Style::Island] {
+            let mut m = Model::new(Preferences {
+                style,
+                ..Default::default()
+            });
+            assert_eq!(m.compact_activity(), Page::Compact);
+            assert!(!m.is_quiet());
+            m.media = Some(crate::fixtures::sample());
+            m.choose(Page::Lyrics);
+            m.close();
+            assert_eq!(m.compact_activity(), Page::Lyrics);
+            m.media.as_mut().unwrap().playing = false;
+            m.prefs.options.layouts[MUSIC] = Mode::Full;
+            assert_eq!(m.compact_activity(), Page::Compact);
+            assert!(m.sides().iter().all(|s| s.width == 0.));
+            m.expand();
+            assert_eq!(m.page, Page::Lyrics);
+            m.scroll(-1);
+            assert_eq!(m.page, Page::Player);
+            m.close();
+            m.media.as_mut().unwrap().playing = true;
+            assert_eq!(m.compact_activity(), Page::Player);
+        }
+    }
+    #[test]
+    fn hide_only_when_idle_and_reveal_for_events() {
+        let now = Instant::now();
+        let mut m = Model::new(Preferences {
+            idle: Idle::Hide,
+            ..Default::default()
+        });
+        assert!(m.is_quiet());
+        m.reveal(now);
+        assert!(!m.is_quiet());
+        m.expand();
+        assert!(m.page.expanded());
+        m.close();
+        assert!(m.is_quiet());
+        m.receive(Notice::example("11:20".to_string()));
+        assert!(!m.is_quiet());
+        m.advance(LIFETIME, false);
+        assert!(m.is_quiet());
+        m.flash = Some((COPY, now));
+        assert!(!m.is_quiet());
+        assert!(m.event_only().is_some());
+        m.flash = None;
+        m.media = Some(crate::fixtures::sample());
+        assert!(!m.is_quiet());
+        m.expire_reveal(now + LIFETIME);
+        assert!(!m.is_quiet());
+        m.media.as_mut().unwrap().playing = false;
+        assert!(m.is_quiet());
+        m.voice.since = Some(now);
+        assert!(!m.is_quiet());
+        m.voice.since = None;
+        assert!(m.is_quiet());
+        m.tools.timer.action(0, m.prefs.options.tools, now);
+        assert!(!m.is_quiet());
+        m.tools.timer.action(1, m.prefs.options.tools, now);
+        assert!(m.is_quiet());
+        m.prefs.options.tools.power = 2;
+        assert!(!m.is_quiet());
+        m.prefs.hide = true;
+        assert!(m.is_quiet());
+        m.prefs.hide = false;
+        m.fullscreen = true;
+        assert!(m.is_quiet());
+    }
+    #[test]
+    fn general_preferences_and_targets() {
+        assert_eq!(Preferences::parse("style=island\n").idle, Idle::Blank);
+        assert_eq!(Preferences::parse("idle=bad\n").idle, Idle::Blank);
+        for (i, mode) in Idle::ALL.into_iter().enumerate() {
+            let mut m = Model::new(Preferences::parse(&format!("idle={}\n", mode.label())));
+            assert_eq!(m.prefs.idle, mode);
+            m.page = Page::Settings;
+            let b = m.shape();
+            let hit = |x, y| m.hit(b.left() + x, b.y + y);
+            assert_eq!(hit(113. + 71. * i as f32, 188.), Action::Idle(mode));
+            for (y, action) in [
+                (243., Action::Toggle),
+                (282., Action::AutoHide),
+                (321., Action::ToggleLyrics),
+                (360., Action::Connect),
+            ] {
+                assert_eq!(hit(326., y), action);
+            }
+        }
     }
 }
