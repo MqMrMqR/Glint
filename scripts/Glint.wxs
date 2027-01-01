@@ -1,0 +1,71 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Glint" Scope="perUser" Manufacturer="MqMrMqR" Version="$(Version)"
+           UpgradeCode="C37228AA-24A4-4F56-9642-533967A5EA19">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Glint is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="GlintIcon" SourceFile="target\Glint.ico" />
+    <Property Id="ARPPRODUCTICON" Value="GlintIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/MqMrMqR/Glint" />
+    <Property Id="DESKTOPICON" Secure="yes"/>
+    <Property Id="SHOWTRAY" Secure="yes"/>
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Glint" />
+    <CustomAction Id="LaunchGlint" FileRef="GlintExe" ExeCommand="" Return="asyncNoWait" Impersonate="yes" />
+    <UI>
+      <Dialog Id="GlintOptions" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Title" Type="Text" X="20" Y="15" Width="330" Height="20" Transparent="yes" Text="{\WixUI_Font_Bigger}Make Glint yours" />
+        <Control Id="Desktop" Type="CheckBox" X="23" Y="47" Width="320" Height="18" Property="DESKTOPICON" CheckBoxValue="1" Text="Create a &amp;desktop shortcut for Glint" />
+        <Control Id="Tray" Type="CheckBox" X="23" Y="68" Width="320" Height="18" Property="SHOWTRAY" CheckBoxValue="1" Text="Show a system &amp;tray icon while Glint is running" />
+        <Control Id="Line" Type="Line" X="20" Y="99" Width="330" Height="1" />
+        <Control Id="First" Type="Text" X="23" Y="111" Width="324" Height="15" Text="{\WixUI_Font_Title}How to open settings" />
+        <Control Id="Guide" Type="Text" X="23" Y="131" Width="321" Height="42" Text="Right-click the island at the top of your screen, or open Glint Settings from Start. Hover to expand, scroll to switch pages and drag the top edge to move." />
+        <Control Id="Privacy" Type="Text" X="23" Y="182" Width="321" Height="44" Text="Synced lyrics are on by default. Glint sends Spotify track details to LRCLIB to match lyrics. Turn this off in Glint Settings. Discord requires a separate authorization." />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="1" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back"><Publish Event="NewDialog" Value="WelcomeDlg" /></Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next"><Publish Event="NewDialog" Value="InstallDirDlg" /></Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel"><Publish Event="SpawnDialog" Value="CancelDlg" /></Control>
+      </Dialog>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="GlintOptions" Order="10" Condition="NOT Installed AND NOT PATCH" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="GlintOptions" Order="10" Condition="1" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchGlint" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Glint">
+          <Component Id="GlintApp" Guid="83F954E3-D1B3-46ED-A1FF-50C43F8C671D">
+            <File Id="GlintExe" Source="dist\Glint.exe" />
+            <File Id="GlintSettings" Source="dist\Glint-Settings.exe" />
+            <File Source="Quickstart.md" />
+            <File Source="DISCORD.md" />
+            <File Source="API.md" />
+            <File Source="LICENSE" />
+            <RegistryValue Root="HKCU" Key="Software\MqMrMqR\Glint" Name="Version" Value="$(Version)" Type="string" KeyPath="yes" />
+            <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="Glint" Target="[#GlintExe]" Icon="GlintIcon" WorkingDirectory="INSTALLFOLDER" />
+            <Shortcut Id="StartSettings" Directory="ProgramMenuFolder" Name="Glint Settings" Target="[#GlintSettings]" Icon="GlintIcon" WorkingDirectory="INSTALLFOLDER" />
+            <RemoveFolder Id="GlintFolder" On="uninstall" />
+          </Component>
+          <Component Id="DesktopLink" Guid="0B2A55EE-C490-4FAA-9EC0-E0E278E5ED99" Condition="DESKTOPICON=1">
+            <RegistryValue Root="HKCU" Key="Software\MqMrMqR\Glint" Name="Desktop" Value="1" Type="integer" KeyPath="yes"/>
+            <Shortcut Id="GlintDesktop" Directory="DesktopFolder" Name="Glint" Target="[#GlintExe]" Icon="GlintIcon" WorkingDirectory="INSTALLFOLDER"/>
+          </Component>
+          <Component Id="TraySetting" Guid="394FE5A0-AE7F-4A83-B1D9-0117C3728CE7" Condition="SHOWTRAY=1">
+            <RegistryValue Root="HKCU" Key="Software\MqMrMqR\Glint" Name="Tray" Value="1" Type="integer" KeyPath="yes" />
+          </Component>
+          <Directory Id="DOCS" Name="docs">
+            <Component Id="DiscordHelp" Guid="55379BFE-485F-49A3-9BA5-CFEBB5824818">
+              <File Source="docs\Island-Progress.png"/>
+              <File Source="docs\Island-Sync.png"/>
+              <File Source="docs\Island-Connected.png"/>
+              <File Source="docs\Island-Link.png"/>
+              <RegistryValue Root="HKCU" Key="Software\MqMrMqR\Glint" Name="Help" Value="1" Type="integer" KeyPath="yes" />
+              <RemoveFolder Id="HelpFolder" On="uninstall"/>
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder"/>
+    <StandardDirectory Id="DesktopFolder"/>
+    <Feature Id="Glint"><ComponentRef Id="GlintApp"/><ComponentRef Id="DesktopLink"/><ComponentRef Id="TraySetting"/><ComponentRef Id="DiscordHelp"/></Feature>
+  </Package>
+</Wix>

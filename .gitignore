@@ -1,0 +1,8 @@
+/target/
+/Glint.exe
+*.pdb
+/dist/
+/Glint-Settings.exe
+/docs/Discord-RPC-request.md
+*.wixpdb
+*.log

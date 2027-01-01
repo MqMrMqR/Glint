@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="54" viewBox="0 0 238 54" role="img" aria-label="Download Portable ZIP">
+  <defs>
+    <linearGradient id="glow" x2="1" y2=".6">
+      <stop stop-color="#242044"/>
+      <stop offset="1" stop-color="#131b36"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="236" height="52" rx="15" fill="url(#glow)" stroke="#797ab0"/>
+  <g fill="none" stroke="#dae1ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M39 20h8l3 3h10v13a2 2 0 0 1-2 2H41a2 2 0 0 1-2-2ZM40 26h19M49 29v4m-2-1 2 2 2-2"/>
+  </g>
+  <text x="75" y="33" font-family="Segoe UI,Arial,sans-serif" font-size="17" font-weight="600" fill="#f0f1ff">Portable ZIP</text>
+</svg>
