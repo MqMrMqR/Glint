@@ -84,7 +84,7 @@ Starting with **0.9.4**, any Windows app can [keep a mode or tool visible](API.m
 
 <p align="center"><img width="500" src="docs/Notch-Bridge.png" alt="A drawing app showing its current tool beside music"></p>
 
-For a source build, [compile Glint](#build-and-check), quit any older copy, and run `target\release\glint.exe`. Open `target\release\Glint-Settings.exe` to enable local events. Probe the running window before sending activities. Glint 0.9.3 accepts temporary notices only.
+Install [Glint 0.9.4](https://github.com/MqMrMqR/Glint/releases/tag/v0.9.4) or later, or [build from source](#build-and-check). Probe the running window before sending activities. Glint 0.9.3 accepts temporary notices only.
 
 [Try the Python activity demo](examples/activity.py) · [Detect support](API.md#discover-support-on-windows)
 
