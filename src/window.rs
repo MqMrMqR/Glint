@@ -37,7 +37,7 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
     // display geometry are handled in our normal message loop after dispatch.
     unsafe {
         match msg {
-            WM_COPYDATA => crate::bridge::receive(hwnd, l),
+            WM_COPYDATA => crate::bridge::receive(hwnd, l, crate::integration::events()),
             m if m >= 0xc000 && SHELL.with(|n| *n == m) => {
                 PostMessageW(hwnd, SHELL_RESTART, 0, 0);
                 0
@@ -56,11 +56,20 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
             }
             WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
             WM_DESTROY => {
+                crate::bridge::advertise(hwnd, false);
                 PostQuitMessage(0);
                 0
             }
             _ => DefWindowProcW(hwnd, msg, w, l),
         }
+    }
+}
+
+pub fn reduced_motion() -> bool {
+    let mut enabled = 1i32;
+    unsafe {
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut enabled).cast(), 0) != 0
+            && enabled == 0
     }
 }
 

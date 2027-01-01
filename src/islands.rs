@@ -55,7 +55,22 @@ impl Model {
     }
     pub fn sides(&self) -> [Side; 2] {
         let mut result = [Side::default(); 2];
-        if self.page != Page::Compact || self.event_only().is_some() || !self.live_base() {
+        if self.page != Page::Compact || self.event_only().is_some() {
+            // A banner, HUD, or expanded activity owns the main surface.
+            // Keep its layout and controls independent of the local label.
+            if self.page != Page::Settings
+                && let Some(mut side) = self.local_side(0)
+            {
+                let shift = self.origin.map_or(0., |o| o.target_x(self.zoom()));
+                let shape = self.shape();
+                let room =
+                    (WIDTH / self.zoom() - shape.w) * 0.5 + shift.abs() - gap(shape.wing) - 42.;
+                side.width = side.width.min(room.max(0.));
+                result[usize::from(shift <= 0.)] = side;
+            }
+            return result;
+        }
+        if !self.live_base() {
             return result;
         }
         let a = self.compact_activity();
@@ -111,13 +126,17 @@ impl Model {
                 .filter(|_| a != Page::Volume)
                 .map(|_| SOUND),
         ];
-        let mut live = events
+        let live = events
             .into_iter()
             .flatten()
             .filter(|&id| modes[id].split())
             .map(|id| Side::new(id, modes[id]));
-        result[1] = live.next().unwrap_or_default();
-        result[0] = live.next().or_else(|| pinned.next()).unwrap_or_default();
+        // Keep system events ahead of local labels. Reserve the first
+        // activity for an empty center and bridge the rest in arrival order.
+        let first = usize::from(self.local_center().is_some());
+        let mut sides = live.chain((first..first + 2).filter_map(|i| self.local_side(i)));
+        result[1] = sides.next().unwrap_or_default();
+        result[0] = sides.next().or_else(|| pinned.next()).unwrap_or_default();
         if result[1].width == 0. {
             result[1] = pinned.next().unwrap_or_default();
         }
@@ -179,7 +198,15 @@ pub fn depart(c: &mut Canvas, m: &Model, f: Frame) -> Result<()> {
     let scale = 1. - t * 0.36;
     let mid = m.group_shift(o.sides, b.wing);
     for slot in [None, Some(0), Some(1)] {
-        if slot == o.slot {
+        if slot == o.slot
+            || slot.is_some_and(|i| {
+                let id = o.sides[i].id;
+                id >= crate::activity::FIRST
+                    && (m.local.get(id - crate::activity::FIRST).is_none()
+                        || f.sides.iter().any(|s| s.id == id && s.width > 0.)
+                        || (id == crate::activity::FIRST && m.local_center().is_some()))
+            })
+        {
             continue;
         }
         let w = slot.map_or(b.w, |i| o.sides[i].width);
@@ -236,6 +263,9 @@ pub fn draw(c: &mut Canvas, m: &Model, f: Frame) -> Result<()> {
         let goal = if target.width > 0. {
             target.width
         } else {
+            if side.id >= crate::activity::FIRST {
+                continue;
+            }
             Side::new(side.id, m.prefs.options.layouts[side.id]).width
         };
         let t = (side.width / goal).clamp(0., 1.);
@@ -311,6 +341,12 @@ pub fn privacy(c: &mut Canvas, m: &Model, f: Frame) {
     c.opacity = f.visibility;
 }
 pub fn item(c: &mut Canvas, m: &Model, f: Frame, id: usize, w: f32, h: f32) -> Result<()> {
+    if id >= crate::activity::FIRST {
+        if let Some(item) = m.local.get(id - crate::activity::FIRST) {
+            item.draw(c, m, f, w, h)?;
+        }
+        return Ok(());
+    }
     if id >= 8 {
         return crate::tools_ui::compact(c, m, f, id, w, h);
     }

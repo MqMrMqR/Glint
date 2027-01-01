@@ -80,6 +80,14 @@ Discord voice requires an eligible account and Discord approval for restricted R
 
 ## For developers
 
+Starting with **0.9.4**, any Windows app can [keep a mode or tool visible](API.md#persistent-activities). Glint uses the idle center or moves the label beside a playing track. The sender only supplies text and a lifetime.
+
+<p align="center"><img width="500" src="docs/Notch-Bridge.png" alt="A drawing app showing its current tool beside music"></p>
+
+For a source build, [compile Glint](#build-and-check), quit any older copy, and run `target\release\glint.exe`. Open `target\release\Glint-Settings.exe` to enable local events. Probe the running window before sending activities. Glint 0.9.3 accepts temporary notices only.
+
+[Try the Python activity demo](examples/activity.py) · [Detect support](API.md#discover-support-on-windows)
+
 Show a build result or export progress in Glint. Turn on **Allow local apps to send events (API)** in **Glint Settings**, then send one UTF-8 JSON object to `Glint.exe --event-stdin`.
 
 ```json
@@ -120,6 +128,12 @@ The second launch sends a command to the existing instance. The `--test` flag pr
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
+```
+
+To test the activity lease with Python 3 on Windows, run the following command. It uses a private receiver, sends three renewals five seconds apart, then checks that the label expires 15 seconds after the final renewal when the sender exits without dismissing it. The test takes about 30 seconds and leaves the running overlay and its permissions alone.
+
+```powershell
+cargo test --locked activity_sender_exit -- --ignored --nocapture
 ```
 
 These optional Windows tests exercise Explorer file objects and the hover state after a drop, cancellation or missed mouse exit. They use the local README and a hidden test window.

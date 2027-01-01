@@ -173,6 +173,10 @@ impl Motion {
         self.moving = true;
     }
     pub fn sample(&mut self, m: &Model, now: Instant) -> Frame {
+        if m.reduced_motion {
+            self.moving = false;
+            return Frame::target(m, now, 1.);
+        }
         let dt = now.saturating_duration_since(self.time).as_secs_f32();
         self.time = now;
         let mut f = Frame::target(m, now, now.duration_since(self.start).as_secs_f32());
@@ -250,7 +254,11 @@ impl Motion {
                         crate::model::PLAYER
                     };
                     f.shape.w = source.width + (dest - source.width) * k;
-                    f.sides = [Side::default(); 2];
+                    for side in &mut f.sides {
+                        if side.id < crate::activity::FIRST || !expanding {
+                            *side = Side::default();
+                        }
+                    }
                     if source.width <= 42. {
                         f.shape.wing *= k;
                     }

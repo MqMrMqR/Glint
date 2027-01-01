@@ -44,7 +44,13 @@ impl Placement {
         )
     }
     pub fn arrange(self, sides: &mut [Side; 2], width: f32, wing: f32, zoom: f32) {
-        let pref = |s: Side| if s.width > 0. { self.slots[s.id] } else { 0 };
+        let pref = |s: Side| {
+            if s.width > 0. {
+                self.slots.get(s.id).copied().unwrap_or(0)
+            } else {
+                0
+            }
+        };
         let a = pref(sides[0]);
         let b = pref(sides[1]);
         if (a > 0 && b <= 0) || (b < 0 && a >= 0) {
@@ -126,6 +132,9 @@ impl Drag {
         };
         // Keep the point under the pointer fixed even when grabbing a wide
         // side by its outside edge. The switch threshold stays at the anchor.
+        if side.is_some_and(|id| id >= crate::activity::FIRST) {
+            return None;
+        }
         let side_center = if let Some(id) = side {
             let compact = m.origin.map_or_else(|| m.sides(), |o| o.sides);
             let bounds = m.origin.map_or(shape, |o| o.shape);
@@ -198,7 +207,7 @@ impl Drag {
             .round()
             .clamp(0., 160.);
         let slots = &mut m.prefs.options.placement.slots;
-        if other.width > 0. {
+        if other.width > 0. && other.id < slots.len() {
             slots[other.id] = -(sign as i16) * (slots[other.id].abs().max(1));
         }
         slots[id] = sign as i16 * (1 + extra as i16);

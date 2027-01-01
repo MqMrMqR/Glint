@@ -54,6 +54,8 @@
           <Directory Id="DOCS" Name="docs">
             <Component Id="DiscordHelp" Guid="55379BFE-485F-49A3-9BA5-CFEBB5824818">
               <File Source="docs\Island-Progress.png"/>
+              <File Source="docs\Island-Activity.png"/>
+              <File Source="docs\Notch-Bridge.png"/>
               <File Source="docs\Island-Sync.png"/>
               <File Source="docs\Island-Connected.png"/>
               <File Source="docs\Island-Link.png"/>

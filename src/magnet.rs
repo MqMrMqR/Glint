@@ -86,6 +86,7 @@ impl Model {
 
     pub fn tracks_magnet(&self) -> bool {
         self.prefs.options.magnet
+            && !self.reduced_motion
             && !self.is_quiet()
             && (self.page == Page::Compact || (self.pull_exit.is_some() && self.pull_page()))
     }

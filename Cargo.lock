@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "glint"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "png",
  "serde_json",

@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod activity;
 mod airpods;
 mod audio;
 mod batteries;
@@ -121,7 +122,9 @@ fn start() -> Result<()> {
         if first_run {
             app.save();
         }
-        app.run(&mut tray)?;
+        let result = app.run(&mut tray);
+        bridge::advertise(hwnd, false);
+        result?;
     }
     unsafe {
         windows::Win32::System::Ole::OleUninitialize();
@@ -159,6 +162,8 @@ struct App {
     last_action: Instant,
     clock: String,
     last_tick: Instant,
+    check_events: Instant,
+    events_enabled: bool,
     hovered: bool,
     hot: Action,
     hover_since: Option<Instant>,
@@ -168,7 +173,8 @@ struct App {
 
 impl App {
     fn new(hwnd: HWND, prefs: Preferences) -> Result<Self> {
-        let model = Model::new(prefs);
+        let mut model = Model::new(prefs);
+        model.reduced_motion = window::reduced_motion();
         let motion = Motion::new(&model);
         Ok(Self {
             hwnd,
@@ -204,6 +210,8 @@ impl App {
             session: None,
             clock: local_time(),
             last_tick: Instant::now(),
+            check_events: Instant::now(),
+            events_enabled: false,
             hovered: false,
             hot: Action::None,
             hover_since: None,
@@ -457,6 +465,7 @@ impl App {
                 self.save();
                 self.dirty = true;
             }
+            Action::Side(id) if id >= activity::FIRST => {}
             Action::Side(id) => {
                 self.model.peek(id);
                 self.animate();
@@ -1154,9 +1163,54 @@ impl App {
         }
     }
 
+    fn sync_events(&mut self, now: Instant, revoke: bool) {
+        self.check_events = now + Duration::from_millis(250);
+        let enabled = integration::events();
+        if revoke || !enabled {
+            bridge::advertise(self.hwnd, false);
+            if self.model.revoke_events() {
+                self.motion = Motion::new(&self.model);
+                self.dirty = true;
+            }
+        }
+        if enabled {
+            bridge::advertise(self.hwnd, true);
+        }
+        self.events_enabled = enabled;
+    }
+
+    fn update_events(&mut self) {
+        let now = Instant::now();
+        self.sync_events(now, false);
+        if !self.events_enabled {
+            return;
+        }
+        let before = self.model.page;
+        let mut changed = false;
+        for event in bridge::drain() {
+            changed |= self.model.external(event);
+        }
+        if before != self.model.page {
+            self.animate();
+        } else if changed {
+            self.motion.retarget(before);
+            self.dirty = true;
+        }
+    }
+
     fn tick(&mut self, now: Instant) -> f32 {
         let elapsed = now.saturating_duration_since(self.last_tick);
         self.last_tick = now;
+        if now >= self.check_events {
+            self.sync_events(now, false);
+        }
+        if self.model.local.expire(now) {
+            self.motion.retarget(self.model.page);
+            self.dirty = true;
+        }
+        if !self.model.reduced_motion && self.model.local.fading(now) {
+            self.dirty = true;
+        }
         if self.positioning.is_some() {
             let mut p = windows_sys::Win32::Foundation::POINT::default();
             unsafe {
@@ -1419,6 +1473,7 @@ impl App {
     fn interval(&self) -> Duration {
         if self.positioning.is_some()
             || self.motion.moving
+            || (!self.model.reduced_motion && self.model.local.fading(self.last_tick))
             || self.model.pulls.iter().any(|p| p.active())
             || self.model.replaced.is_some()
             || self
@@ -1490,6 +1545,7 @@ impl App {
         Ok(())
     }
     fn run(&mut self, tray: &mut tray::Tray) -> Result<()> {
+        self.sync_events(Instant::now(), false);
         self.paint(Instant::now(), 0.)?;
         unsafe {
             ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
@@ -1592,21 +1648,11 @@ impl App {
                         }
                         listener::UPDATE => self.update_notifications(),
                         media::UPDATE => self.media_event(),
-                        bridge::UPDATE => {
-                            let events = bridge::drain();
-                            if integration::events() && !events.is_empty() {
-                                let before = self.model.page;
-                                let size = self.model.shape().h;
-                                for e in events {
-                                    self.model.external(e);
-                                }
-                                if before != self.model.page || size != self.model.shape().h {
-                                    self.animate();
-                                }
-                                self.dirty = true;
-                            }
+                        bridge::UPDATE => self.update_events(),
+                        integration::REFRESH => {
+                            self.sync_events(Instant::now(), msg.wParam == 7 && msg.lParam == 0);
+                            tray.sync(false);
                         }
-                        integration::REFRESH => tray.sync(false),
                         window::SHELL_RESTART => tray.sync(true),
                         tray::CALLBACK => tray.click(self.hwnd, msg.lParam as u32),
                         integration::OPEN_TAB if msg.wParam <= 6 => {
@@ -1636,6 +1682,8 @@ impl App {
                         window::SETTINGS => self.open_settings(),
                         window::PREVIEW => self.act(Action::Preview),
                         window::LAYOUT => {
+                            self.model.reduced_motion = window::reduced_motion();
+                            self.motion = Motion::new(&self.model);
                             self.surface = Surface::new(self.hwnd)?;
                             self.pacer = window::Pacer::new();
                             self.dirty = true;

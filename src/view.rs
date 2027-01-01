@@ -1114,6 +1114,69 @@ mod tests {
     use super::*;
     use windows::Win32::System::WinRT::*;
     #[test]
+    fn adaptive_activity_pixels() -> Result<()> {
+        unsafe {
+            RoInitialize(RO_INIT_MULTITHREADED)?;
+        }
+        let mut c = Canvas::new(2.)?;
+        let mut pixels = vec![0; (c.width * c.height * 4) as usize];
+        for style in [Style::Island, Style::Notch] {
+            let mut m = Model::new(Preferences {
+                style,
+                ..Default::default()
+            });
+            let now = std::time::Instant::now();
+            for (label, title, hint, key, media) in [
+                ("Activity", "Drawing", "Eraser", "E", false),
+                ("Bridge", "Drawing", "Eraser", "E", true),
+                ("Mode", "Free mode", "", "Button 5", true),
+                ("Lease", "Editing", "", "", false),
+                (
+                    "Long",
+                    "Design review and annotation",
+                    "Toggle guidelines",
+                    "Ctrl + Shift + E",
+                    true,
+                ),
+            ] {
+                let mut event = serde_json::json!({"v":1,"type":"activity","app":"Studio","id":"tool","title":title,"ttlMs":15000,"layout":"adaptive"});
+                if !hint.is_empty() {
+                    event["hint"] = hint.into();
+                }
+                if !key.is_empty() {
+                    event["body"] = key.into();
+                }
+                m.external(crate::bridge::parse(event.to_string().as_bytes()).unwrap());
+                m.media = media.then(crate::fixtures::sample);
+                let f = Frame::target(&m, now, 1.);
+                render(&mut c, &m, f, Action::None, "09:41", &mut pixels)?;
+                let visible = pixels
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .filter(|p| p[0] > 170 && p[1] > 150 && p[3] > 210)
+                    .count();
+                assert!(visible > 50, "{style:?} {label}");
+                if std::env::var_os("GLINT_SNAPSHOTS").is_some() {
+                    save_preview(
+                        &format!("target/{style:?}-{label}.png"),
+                        &c,
+                        &pixels,
+                        if media { 1000 } else { 544 },
+                        120,
+                    );
+                }
+            }
+            m.fullscreen = true;
+            let f = Frame::target(&m, now, 1.);
+            render(&mut c, &m, f, Action::None, "09:41", &mut pixels)?;
+            assert!(pixels.iter().all(|&v| v == 0));
+        }
+        unsafe { RoUninitialize() };
+        Ok(())
+    }
+
+    #[test]
     fn resting_island_pixels() -> Result<()> {
         unsafe {
             RoInitialize(RO_INIT_MULTITHREADED)?;

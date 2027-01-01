@@ -46,7 +46,7 @@ pub fn fetch(host: &str, path: &str, form: Option<&str>) -> Option<Vec<u8>> {
 pub fn response(host: &str, path: &str, form: Option<&str>) -> Option<(u32, Vec<u8>)> {
     unsafe {
         let agent = Handle::from(WinHttpOpen(
-            w!("Glint/0.9.3 (Windows desktop)"),
+            w!("Glint/0.9.4 (Windows desktop)"),
             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
             null(),
             null(),

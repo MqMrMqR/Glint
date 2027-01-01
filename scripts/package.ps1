@@ -19,7 +19,7 @@ $icon = Get-ChildItem -Path target/release/build -Filter Glint.ico -Recurse -Fil
 Copy-Item -LiteralPath $icon.FullName -Destination target/Glint.ico -Force
 Copy-Item -LiteralPath target/release/glint.exe -Destination dist/Glint.exe -Force
 Copy-Item -LiteralPath target/release/Glint-Settings.exe -Destination dist/Glint-Settings.exe -Force
-$helpFiles = 'docs/Island-Progress.png','docs/Island-Sync.png','docs/Island-Connected.png','docs/Island-Link.png'
+$helpFiles = 'docs/Island-Progress.png','docs/Island-Activity.png','docs/Notch-Bridge.png','docs/Island-Sync.png','docs/Island-Connected.png','docs/Island-Link.png'
 Copy-Item -LiteralPath $helpFiles -Destination target/portable/docs -Force
 Compress-Archive -LiteralPath dist/Glint.exe,dist/Glint-Settings.exe,Quickstart.md,API.md,DISCORD.md,LICENSE,target/portable/docs -DestinationPath dist/Glint-Portable-x64.zip -Force
 & $Wix build scripts/Glint.wxs -ext $Extension -arch x64 -d "Version=$version" -out dist/Glint-Setup-x64.msi

@@ -125,7 +125,7 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
                             PostMessageW(main, integration::SETTING, id, state as isize);
                         }
                         6 | 7 => {
-                            PostMessageW(main, integration::REFRESH, 0, 0);
+                            PostMessageW(main, integration::REFRESH, id, state as isize);
                         }
                         8 => {
                             let mode = SendMessageW(l as HWND, CB_GETCURSEL, 0, 0);

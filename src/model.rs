@@ -272,6 +272,8 @@ pub struct TrackChange {
     pub started: Instant,
 }
 pub struct Model {
+    pub local: crate::activity::Activities,
+    pub reduced_motion: bool,
     pub origin: Option<crate::motion::Origin>,
     pub tab: u8,
     pub tools: crate::tools::Activities,
@@ -313,6 +315,8 @@ impl Model {
     pub fn new(prefs: Preferences) -> Self {
         Self {
             prefs,
+            local: Default::default(),
+            reduced_motion: false,
             origin: None,
             tab: 0,
             tools: Default::default(),
@@ -385,6 +389,9 @@ impl Model {
         self.media.as_ref().is_some_and(|p| p.playing)
     }
     pub fn has_activity(&self) -> bool {
+        !self.local.is_empty() || self.has_native_activity()
+    }
+    fn has_native_activity(&self) -> bool {
         use crate::options::{CALL, LYRICS, MUSIC};
         let visible = self.prefs.options.visible;
         (self.playing()
@@ -400,7 +407,7 @@ impl Model {
     // The compact surface can be empty while the last page is still available
     // on hover, including the controls for a paused media session.
     pub fn compact_activity(&self) -> Page {
-        if self.prefs.idle == Idle::Home || !self.has_activity() {
+        if self.prefs.idle == Idle::Home || !self.has_native_activity() {
             Page::Compact
         } else {
             self.activity()
@@ -417,6 +424,7 @@ impl Model {
                 && self.prefs.options.layouts[crate::options::SOUND].split())
             && (self.prefs.hide || (self.prefs.idle == Idle::Hide && !self.has_activity()))
             && self.reveal_until.is_none()
+            && !self.local.revealing()
             && self.tools.alert_until.is_none()
     }
     pub fn activity(&self) -> Page {
@@ -560,6 +568,14 @@ impl Model {
                 if let Some(width) = self.event_only() {
                     return Shape {
                         w: width,
+                        h,
+                        y: if notch { 0. } else { 9. },
+                        wing: if notch { 1. } else { 0. },
+                    };
+                }
+                if let Some(item) = self.local_center() {
+                    return Shape {
+                        w: item.width(),
                         h,
                         y: if notch { 0. } else { 9. },
                         wing: if notch { 1. } else { 0. },

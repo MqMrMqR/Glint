@@ -263,6 +263,9 @@ fn voice_columns(width: f32, timer: f32) -> (f32, f32, f32) {
 pub fn compact(c: &mut Canvas, m: &Model, f: Frame, target: Shape, time: &str) -> Result<()> {
     let (w, h) = (target.w, target.h);
     let cy = h * 0.5;
+    if let Some(item) = m.local_center() {
+        return item.draw(c, m, f, w, h);
+    }
     match m.compact_activity() {
         Page::Compact if m.prefs.idle != Idle::Clock => {}
         page @ (Page::Battery | Page::Focus | Page::Shelf) => crate::tools_ui::compact(

@@ -95,6 +95,10 @@ Right-click Glint and choose **Tools**. Select Battery, Focus or Drop Shelf. Use
 - **Nearby AirPods** is enabled by default. If one connected pair has “AirPods” in its name and no Windows reading, Glint listens locally for public Bluetooth LE battery broadcasts. Open the case near the computer. **≈** indicates an estimate in 10% steps. The left earbud, right earbud and case appear only when reported. With no reading, a dash replaces the percentage.
 - The nearby signal cannot prove ownership. Another pair in range can affect results. Glint combines matching reports from the two earbuds, hides conflicting levels and clears readings after 30 seconds without a fresh report. Turn off **Nearby AirPods** to disable listening. Glint keeps battery readings and identifiers in memory and does not upload them.
 
+## Local app activities
+
+Open **Glint Settings** and turn on **Allow local apps to send events (API)** to let desktop apps show a current tool or mode. A blue dot marks a local activity. The title can occupy an idle center or sit beside music. A command label and its key disappear together while the mode stays active. Turning off the switch removes local events. The names and labels come from local apps and can be imitated. [Developer examples and privacy](API.md#persistent-activities)
+
 ## Islands and quick events
 
 Right-click the overlay and select **Islands**. Glint can show one primary activity and up to two side activities. Set **Synced lyrics** to **Full** to place the current line beside Music. Enable **Music → Full** too if you want the reverse arrangement while using Lyrics. Hover over an activity to open it. Events temporarily take priority over a pinned activity. Spring motion reunites the pieces as each event ends.
@@ -180,4 +184,4 @@ Check **Settings → Privacy & security → Notifications** in Windows if access
 - The optional Quiet action changes Windows Do not disturb for the session. Otherwise Windows controls its own banners. Glint leaves the taskbar layout and startup entries unchanged. The installer offers a desktop shortcut and a tray icon independently.
 - Glint shows the source app's own text and icon when available. It shortens long lines. The interface is in English.
 - Recent alerts stay in memory. Turning off **Notifications** in Glint clears the queue and recent list. The app saves the shape, size, Discord link preference, auto-hide, synced lyrics and notification preferences in `%LOCALAPPDATA%\Glint\preferences.ini`. Media metadata and artwork stay in memory. Glint has no analytics. Network requests cover LRCLIB matching (on by default), Discord authorization and Discord CDN profiles. The tray and local API switches are stored under `HKCU\Software\MqMrMqR\Glint`. The Discord refresh grant uses Windows Credential Manager. Windows notifications use an application logo with a Shell icon fallback. The notification listener API does not expose arbitrary sender images. A unique Discord call name matching a Discord notification title can supply an avatar as described in the setup guide.
-- Glint 0.9.3 is an unsigned Windows x64 build. It was tested on Windows 11. It uses Direct2D and DirectWrite in a non-activating layered Win32 window.
+- Glint 0.9.4 is an unsigned Windows x64 build. It was tested on Windows 11. It uses Direct2D and DirectWrite in a non-activating layered Win32 window.
