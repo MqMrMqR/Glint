@@ -1,4 +1,4 @@
-[![Glint • Live activities for Windows](Preview/Glint.png)](#demo)
+[![Glint — A Dynamic Island for Windows, with sound controls, the music player and Drop Shelf](Preview/Glint.png)](#demo)
 
 <div align="center">
 
