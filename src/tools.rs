@@ -19,6 +19,7 @@ pub struct Config {
     pub limit: u8,
     pub release: bool,
     pub alerts: bool,
+    pub airpods: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -32,13 +33,14 @@ impl Default for Config {
             limit: 12,
             release: false,
             alerts: true,
+            airpods: true,
         }
     }
 }
 impl Config {
     pub fn encode(self) -> String {
         format!(
-            "tools={},{},{},{},{},{},{},{},{}\n",
+            "tools={},{},{},{},{},{},{},{},{},{}\n",
             self.power,
             self.low,
             self.work,
@@ -47,7 +49,8 @@ impl Config {
             self.sound as u8,
             self.limit,
             self.release as u8,
-            self.alerts as u8
+            self.alerts as u8,
+            self.airpods as u8
         )
     }
     pub fn read(&mut self, value: &str) {
@@ -58,7 +61,20 @@ impl Config {
         else {
             return;
         };
-        if let [power, low, work, rest, auto, sound, limit, release, alerts] = v[..] {
+        if let [
+            power,
+            low,
+            work,
+            rest,
+            auto,
+            sound,
+            limit,
+            release,
+            alerts,
+            ref extra @ ..,
+        ] = v[..]
+        {
+            self.airpods = extra.first().is_none_or(|&n| n != 0);
             self.power = power.min(2);
             self.low = low.clamp(5, 50);
             self.work = work.clamp(1, 120);
@@ -250,6 +266,8 @@ pub enum Op {
     File(usize),
     Forget(usize),
     Browse(i8),
+    BatteryPage(i8),
+    SelectBattery(usize),
     Clear,
 }
 #[derive(Default)]
@@ -258,6 +276,7 @@ pub struct Activities {
     pub timer: Timer,
     pub shelf: crate::drop_shelf::Shelf,
     pub power: Power,
+    pub batteries: crate::batteries::Batteries,
     pub sample: Option<Instant>,
     pub second: Option<u64>,
     pub alert_until: Option<Instant>,
@@ -295,6 +314,7 @@ impl Model {
             (BAT, 1) => cfg.power = (cfg.power as i8 + dir).rem_euclid(3) as u8,
             (BAT, 2) => cfg.low = adjust(cfg.low, 5, 50, 5),
             (BAT, 3) => cfg.alerts = !cfg.alerts,
+            (BAT, 4) => cfg.airpods = !cfg.airpods,
             (FOCUS, 1) => cfg.work = adjust(cfg.work, 1, 120, 1),
             (FOCUS, 2) => cfg.rest = adjust(cfg.rest, 1, 60, 1),
             (FOCUS, 3) => cfg.automatic = !cfg.automatic,
@@ -406,4 +426,14 @@ fn focus_and_shelf_share_the_top() {
     assert!(m.origin.unwrap().center < 0.);
     m.close();
     assert_eq!(m.activity(), Page::Player);
+}
+#[test]
+fn legacy_power_settings_and_airpods_option() {
+    let mut c = Config::default();
+    c.read("2,35,45,10,1,1,6,1,0");
+    assert!(c.airpods && !c.alerts && c.power == 2 && c.low == 35);
+    c.airpods = false;
+    let mut copy = Config::default();
+    copy.read(c.encode().trim().strip_prefix("tools=").unwrap());
+    assert_eq!(c, copy);
 }

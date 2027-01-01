@@ -16,6 +16,12 @@ The first banner explains how to open settings. **Right-click the island** at th
 
 Synced lyrics are on by default. For Spotify tracks without a matching local lyrics file, Glint can send the title, artist, album and duration to LRCLIB. Turn off **Synced lyrics** to disable online matching. Choose **Behavior → Lyric emphasis** to change how the active word looks.
 
+## Check your batteries
+
+Right-click the island and open **Tools → Battery → View battery**. Connect a mouse, keyboard, headset or controller that reports its charge to Windows. Click a device to follow it in the compact island. Click it again to return to the lowest battery. Use **Pinned** for continuous display.
+
+An **≈** marks an estimate from nearby AirPods broadcasts. Open the case near the PC for a fresh reading. Turn off **Nearby AirPods** to use Windows readings only. Some accessories only share battery levels with their own software.
+
 ## Make it yours
 
 | To do this | Open |

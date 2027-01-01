@@ -451,6 +451,11 @@ impl Model {
             if prefs.automatic[id] {
                 let active = match page {
                     Page::Discord => self.voice.since.is_some(),
+                    Page::Battery
+                        if prefs.tools.power != 0 && !self.tools.batteries.items.is_empty() =>
+                    {
+                        true
+                    }
                     Page::Battery | Page::Focus | Page::Shelf => self.tool_live(id + 3),
                     _ => true,
                 };
@@ -526,6 +531,7 @@ impl Model {
                     Page::Lyrics => (302., h),
                     Page::Volume => (self.devices.compact_width(), h),
                     Page::Discord => (216., h),
+                    Page::Battery if !self.tools.batteries.items.is_empty() => (194., h),
                     Page::Battery => (142., h),
                     Page::Focus => (165., h),
                     Page::Shelf => (156., h),
@@ -815,7 +821,7 @@ mod tests {
             o.automatic,
             [false, false, true, false, false, true, true, false]
         );
-        assert_eq!(o.tools.encode().trim(), "tools=1,20,25,5,0,0,12,0,1");
+        assert_eq!(o.tools.encode().trim(), "tools=1,20,25,5,0,0,12,0,1,1");
         assert_eq!(Preferences::parse(&o.save()).options, o);
     }
     #[test]

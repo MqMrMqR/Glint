@@ -53,6 +53,12 @@ Control Spotify, YouTube and other players that share a Windows media session. T
 
 **Synced lyrics** is on by default. Glint checks for a local LRC file first. For online matching it sends Spotify track details to LRCLIB. [Change matching and word emphasis](Guide.md#spotify-lyrics).
 
+## Check your batteries
+
+<p align="center"><img width="420" src="docs/Island-Batteries.png" alt="Sample readings for AirPods, a low mouse battery and a charging keyboard"></p>
+
+Open **Tools → Battery → View battery**. Click a device to follow its charge in the compact island. Connected mice, keyboards, headphones and controllers appear when they report their level. An **≈** marks a nearby AirPods estimate. [How battery readings work](Guide.md#connected-batteries).
+
 ## Keep two things in view
 
 <p align="center"><img width="720" src="docs/Split.png" alt="Separate activities along the top edge"></p>

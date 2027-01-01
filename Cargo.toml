@@ -1,6 +1,6 @@
 [package]
 name = "glint"
-version = "0.9.0"
+version = "0.9.2"
 default-run = "glint"
 edition = "2024"
 license = "MIT"
@@ -13,6 +13,11 @@ unicode-bidi = "0.3.18"
 windows-numerics = "0.3.1"
 windows = { version = "0.62.2", features = [
     "ApplicationModel",
+    "Devices_Bluetooth_Advertisement",
+    "Devices_Bluetooth_GenericAttributeProfile",
+    "Devices_Enumeration",
+    "Win32_Devices_DeviceQuery",
+    "Win32_Devices_Properties",
     "Security_Cryptography_Core",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_Devices_FunctionDiscovery",
@@ -36,6 +41,7 @@ windows = { version = "0.62.2", features = [
     "Win32_System_Com",
     "Win32_System_WinRT",
 ] }
+windows-collections = "0.3.2"
 windows-core = "0.62.2"
 windows-sys = { version = "0.61.2", features = [
     "Win32_Graphics_Gdi",

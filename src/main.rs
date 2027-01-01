@@ -1,8 +1,11 @@
 #![windows_subsystem = "windows"]
 
+mod airpods;
 mod audio;
+mod batteries;
 mod bridge;
 mod channels;
+mod device_power;
 mod discord;
 #[cfg(test)]
 mod fixtures;
@@ -127,6 +130,7 @@ fn start() -> Result<()> {
 }
 
 struct App {
+    batteries: device_power::Monitor,
     audio: audio::Audio,
     signals: signals::Signals,
     quiet: quiet::Quiet,
@@ -167,6 +171,7 @@ impl App {
         let motion = Motion::new(&model);
         Ok(Self {
             hwnd,
+            batteries: Default::default(),
             audio: audio::Audio::start(hwnd, prefs.options.privacy),
             quiet: quiet::Quiet::new(hwnd),
             signals: signals::Signals::new(hwnd, prefs.options),
@@ -757,13 +762,26 @@ impl App {
             }
             Setting(row, d) => {
                 self.model.tool_settings(row, d);
+                let prev = cfg;
                 let cfg = self.model.prefs.options.tools;
+                if cfg.power != prev.power || cfg.airpods != prev.airpods {
+                    self.model.tools.sample = None;
+                    self.batteries = Default::default();
+                    if cfg.power == 0 {
+                        self.model.tools.power = Default::default();
+                        self.model.tools.batteries = Default::default();
+                    }
+                    if !cfg.airpods {
+                        self.model.tools.batteries.remove_nearby();
+                    }
+                }
                 self.drop_port.enable(cfg.limit > 0);
                 if cfg.limit == 0 {
                     self.model.tools.shelf = Default::default()
                 }
                 if cfg.power == 0 || !cfg.alerts {
-                    self.model.tools.alert_until = None
+                    self.model.tools.alert_until = None;
+                    self.model.tools.batteries.alert = None;
                 }
                 self.save();
             }
@@ -776,6 +794,14 @@ impl App {
                     .saturating_add_signed(d as isize)
                     .min(state.shelf.files.len().saturating_sub(1) / 3)
             }
+            BatteryPage(delta) => {
+                let list = &mut state.batteries;
+                list.page = list
+                    .page
+                    .saturating_add_signed(delta as isize)
+                    .min(list.pages() - 1);
+            }
+            SelectBattery(index) => state.batteries.choose(index),
             Clear => state.shelf = Default::default(),
         }
         self.dirty = true;
@@ -798,15 +824,37 @@ impl App {
                 && state.sample.is_some()
                 && state.power.alert(p, cfg.low)
             {
+                state.batteries.computer_alert();
                 state.alert_until = Some(now + Duration::from_secs(6));
                 changed = true;
             }
             self.dirty |= state.power != p;
             state.power = p;
+            if let Some(pc) = state
+                .batteries
+                .items
+                .first_mut()
+                .filter(|d| d.kind == batteries::Kind::Computer)
+            {
+                pc.power = p;
+            }
             state.sample = Some(now);
+        }
+        if let Some(list) = self.batteries.poll(
+            now,
+            cfg.power != 0,
+            cfg.airpods,
+            self.model.page == Page::Battery,
+        ) {
+            if state.batteries.refresh(state.power, list, cfg) {
+                state.alert_until = Some(now + Duration::from_secs(6));
+                changed = true;
+            }
+            self.dirty = true;
         }
         if state.alert_until.is_some_and(|t| now >= t) {
             state.alert_until = None;
+            state.batteries.alert = None;
             changed = true;
         }
         let phase_changed = state.timer.tick(cfg, now);

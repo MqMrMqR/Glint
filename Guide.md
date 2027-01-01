@@ -40,7 +40,7 @@ Move away to keep the selected activity in the compact view. Hover again to reop
 | Volume | Control each input or output independently. Use the icon to mute or unmute a channel. The compact HUD follows the selected device. |
 | Discord | Select **Settings → General → Discord voice → Connect** for the [room, participant and speaker display](DISCORD.md). |
 | Notifications | Review recent Windows alerts and open settings. |
-| Battery Island | Check charge, power source and estimated runtime when Windows supplies them. |
+| Battery Island | Check your PC and connected accessories. Select a device to follow its charge in the compact island. |
 | Focus Timer | Start, pause, extend and reset a focus block or break. |
 | Drop Shelf | Hold file references between Explorer and other desktop apps. |
 
@@ -62,11 +62,23 @@ Right-click Glint and choose **Tools**. Select Battery, Focus or Drop Shelf. Use
 | --- | --- | --- |
 | ![Charging example](docs/Island-Battery.png) | ![Paused focus timer](docs/Island-Focus.png) | ![Sample files](docs/Island-Shelf.png) |
 
-- **Battery** offers Events, Pinned and Off. Events appear for six seconds on a power source change, charging transition, full charge or a low battery threshold crossing. Adjust the threshold from 5% to 50%. Windows supplies the values. Desktops without a reported battery show AC or an unavailable state.
+- **Battery** offers Events, Pinned and Off. Choose **View battery** to inspect the current readings. Events last six seconds when a device reports its level on connection, a power source or charging state changes, a battery fills up or charge drops through the threshold (5–50%). **Power alerts** controls these events. **Off** stops accessory checks.
 - **Focus** defaults to 25 minutes of work and a 5 minute break. Adjust work from 1 to 120 minutes and breaks from 1 to 60. Use **+5** to extend the current block. Automatic transitions and a completion chime are optional. New lengths apply to the next block. Exiting Glint ends a running session.
 - **Drop Shelf** accepts files and folders dragged from Explorer. When hidden, hover near the saved position before dropping onto the revealed surface. Drag a card to another app to copy it. Local photos, videos and music show Windows thumbnails when available. A background worker asks the Windows Shell for previews. Unsupported formats and unavailable artwork use file type icons. Glint keeps the previews in memory. Windows may use its thumbnail cache. Moving away folds the shelf back into the compact view after a drop or cancellation. **×** removes a reference and **Clear** empties the shelf. Paths stay in memory and files stay in their original location. Choose Off, 3, 6, 12, 24 or 48 items. A lower limit keeps existing items until removed. Turning the shelf off clears it. **Clear after drag** removes an item only when the target accepts the copy. App-specific virtual objects without filesystem paths are unsupported.
 
 [Tools settings](docs/Island-Tools.png) · [Watch the three tools expand](docs/Tools.mp4)
+
+### Connected batteries
+
+| PC and accessories | Nearby AirPods |
+| :---: | :---: |
+| ![A charging PC and connected devices](docs/Island-BatteriesPC.png) | ![Example of two earbuds and their charging case](docs/Island-AirPods.png) |
+
+- Choose **Tools → Battery → View battery**. The list groups Windows interfaces by physical device. The arrows switch between groups of three. A red ring marks low charge. A lightning bolt means the device reports that it is charging. Hover over **This PC** for power status or remaining time.
+- Click a battery to follow it until it disconnects or you quit Glint. Click the same battery to return to automatic selection. The compact island favors the lowest charge among devices that are not charging. A power alert temporarily shows the affected device. **Pinned** keeps the activity available between alerts. Auto-hide and your page visibility settings still apply.
+- Windows supplies battery levels for supported Bluetooth and USB devices. Glint can also read the standard Bluetooth LE Battery Service on already connected devices when Windows grants access. Some wireless receivers only expose charge in vendor software. Glint never infers a charge from the time since connection.
+- **Nearby AirPods** is enabled by default. If one connected pair has “AirPods” in its name and no Windows reading, Glint listens locally for public Bluetooth LE battery broadcasts. Open the case near the computer. **≈** indicates an estimate in 10% steps. The left earbud, right earbud and case appear only when reported. With no reading, a dash replaces the percentage.
+- The nearby signal cannot prove ownership. Another pair in range can affect results. Glint combines matching reports from the two earbuds, hides conflicting levels and clears readings after 30 seconds without a fresh report. Turn off **Nearby AirPods** to disable listening. Glint keeps battery readings and identifiers in memory and does not upload them.
 
 ## Islands and quick events
 
@@ -115,7 +127,7 @@ Right-click Glint and select **General → Discord voice**. Select **Connect Dis
 
 In **Settings → Pages**, use the arrows to reorder activities. Click a status to cycle through the available choices. **On** keeps a page in the rotation. **Off** removes it from wheel navigation. Each service has its own controls. **Restore defaults** resets the order and visibility together.
 
-**Auto** is the default for three pages. Discord appears during a call, Battery during a power event or while pinned and Focus during a session. Drop Shelf starts on. Switch it to **Auto** to show it only when it holds files. Use **Settings → Tools** to open a tool directly even when it is idle. The last enabled page stays available if everything else is hidden. Lyrics require Spotify playback.
+**Auto** is the default for three pages. Discord appears during a call, Battery when an accessory is present, during a power event or while pinned and Focus during a session. Drop Shelf starts on. Switch it to **Auto** to show it only when it holds files. Use **Settings → Tools** to open a tool directly even when it is idle. The last enabled page stays available if everything else is hidden. Lyrics require Spotify playback.
 
 Hovering a secondary activity previews it temporarily. A deliberate wheel change selects a new compact activity.
 
@@ -153,4 +165,4 @@ Check **Settings → Privacy & security → Notifications** in Windows if access
 - The optional Quiet action changes Windows Do not disturb for the session. Otherwise Windows controls its own banners. Glint leaves the taskbar layout and startup entries unchanged. The installer offers a desktop shortcut and a tray icon independently.
 - Glint shows the source app's own text and icon when available. It shortens long lines. The interface is in English.
 - Recent alerts stay in memory. Turning off **Notifications** in Glint clears the queue and recent list. The app saves the shape, size, Discord link preference, auto-hide, synced lyrics and notification preferences in `%LOCALAPPDATA%\Glint\preferences.ini`. Media metadata and artwork stay in memory. Glint has no analytics. Network requests cover LRCLIB matching (on by default), Discord authorization and Discord CDN profiles. The tray and local API switches are stored under `HKCU\Software\MqMrMqR\Glint`. The Discord refresh grant uses Windows Credential Manager. Windows notifications use an application logo with a Shell icon fallback. The notification listener API does not expose arbitrary sender images. A unique Discord call name matching a Discord notification title can supply an avatar as described in the setup guide.
-- Glint 0.9.0 is an unsigned Windows x64 build. It was tested on Windows 11. It uses Direct2D and DirectWrite in a non-activating layered Win32 window.
+- Glint 0.9.2 is an unsigned Windows x64 build. It was tested on Windows 11. It uses Direct2D and DirectWrite in a non-activating layered Win32 window.

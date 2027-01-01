@@ -1028,6 +1028,59 @@ fn settings(c: &mut Canvas, m: &Model, hot: Action) -> Result<()> {
 }
 
 #[cfg(test)]
+fn save_preview(path: &str, c: &Canvas, pixels: &[u8], width: u32, height: u32) {
+    let mut png = png::Encoder::new(std::fs::File::create(path).unwrap(), width, height);
+    png.set_color(png::ColorType::Rgba);
+    png.set_depth(png::BitDepth::Eight);
+    let mut bytes = Vec::new();
+    let pad = ((c.width - width) * 2) as usize;
+    for row in pixels
+        .chunks_exact((c.width * 4) as usize)
+        .take(height as usize)
+    {
+        bytes.extend_from_slice(&row[pad..pad + width as usize * 4]);
+    }
+    for p in bytes.as_chunks_mut::<4>().0 {
+        p.swap(0, 2);
+        let alpha = p[3] as u32;
+        for v in &mut p[..3] {
+            *v = (*v as u32 * 255).checked_div(alpha).unwrap_or(0).min(255) as u8;
+        }
+    }
+    png.write_header()
+        .unwrap()
+        .write_image_data(&bytes)
+        .unwrap();
+}
+#[cfg(test)]
+pub fn preview_airpods(devices: Vec<crate::batteries::Device>) -> Result<()> {
+    use windows::Win32::System::WinRT::*;
+    unsafe {
+        RoInitialize(RO_INIT_MULTITHREADED)?;
+    }
+    {
+        let mut c = Canvas::new(2.)?;
+        let mut pixels = vec![0; (c.width * c.height * 4) as usize];
+        let mut m = Model::new(Preferences::default());
+        m.tools
+            .batteries
+            .refresh(Default::default(), devices, m.prefs.options.tools);
+        m.page = Page::Battery;
+        let shape = m.shape();
+        let f = Frame::target(&m, std::time::Instant::now(), 1.);
+        render(&mut c, &m, f, Action::None, "", &mut pixels)?;
+        save_preview(
+            "target/Island-AirPodsLive.png",
+            &c,
+            &pixels,
+            896,
+            ((shape.y + shape.h + 5.) * 2.) as u32,
+        );
+    }
+    unsafe { RoUninitialize() };
+    Ok(())
+}
+#[cfg(test)]
 mod tests {
     use super::*;
     use windows::Win32::System::WinRT::*;
@@ -1073,6 +1126,7 @@ mod tests {
                 let mut inline = false;
                 let mut current_tab = 0;
                 let mut channels = 0;
+                let mut battery_scene = 0;
                 for page in [
                     Page::Compact,
                     Page::Player,
@@ -1094,6 +1148,11 @@ mod tests {
                     Page::Settings,
                     Page::Settings,
                     Page::Settings,
+                    Page::Battery,
+                    Page::Battery,
+                    Page::Battery,
+                    Page::Battery,
+                    Page::Battery,
                     Page::Battery,
                     Page::Focus,
                     Page::Shelf,
@@ -1201,14 +1260,33 @@ mod tests {
                         model.volume = model.devices.current().map(|d| d.volume);
                     }
                     if page == Page::Battery {
-                        model.tools.power = crate::tools::Power {
+                        battery_scene += 1;
+                        let mut pc = crate::tools::Power {
                             ac: Some(true),
-                            charging: true,
-                            percent: Some(72),
                             ..Default::default()
                         };
+                        if matches!(battery_scene, 1 | 3) {
+                            pc.percent = Some(72);
+                            pc.charging = true
+                        }
+                        let devices = match battery_scene {
+                            2 | 3 => crate::batteries::sample(),
+                            4 => crate::airpods::sample(),
+                            5 => {
+                                let mut sample = crate::batteries::sample();
+                                sample.truncate(1);
+                                sample
+                            }
+                            _ => Vec::new(),
+                        };
+                        model.tools.power = pc;
+                        model
+                            .tools
+                            .batteries
+                            .refresh(pc, devices, model.prefs.options.tools);
                     }
                     if page == Page::Focus {
+                        model.tools.batteries = Default::default();
                         model.tools.timer.paused = Some(std::time::Duration::from_secs(943));
                         model.tools.timer.total = 1500;
                     }
@@ -1260,60 +1338,51 @@ mod tests {
                     assert!(alpha(c.width as usize / 2, (17. * scale) as usize) > 245);
                     assert_eq!(alpha(c.width as usize / 2, c.height as usize - 1), 0);
                     if scale == 2. && std::env::var_os("GLINT_SNAPSHOTS").is_some() {
-                        let path =
-                            if page == Page::Settings && model.tab == 5 && model.voice.connected {
-                                format!("target/{style:?}-Connected.png")
-                            } else if page == Page::Settings && model.tab > 0 {
-                                format!(
-                                    "target/{style:?}-{}.png",
-                                    [
-                                        "General", "Islands", "Behavior", "Pages", "Audio", "Link",
-                                        "Tools", "Sync"
-                                    ][model.tab as usize]
-                                )
-                            } else if progress {
-                                format!("target/{style:?}-Progress.png")
-                            } else if page == Page::Shelf && model.tools.shelf.files.len() == 1 {
-                                format!("target/{style:?}-ShelfSingle.png")
-                            } else if page == Page::Volume && channels > 1 {
-                                format!("target/{style:?}-Volume{channels}.png")
-                            } else if page == Page::Compact && inline {
-                                format!("target/{style:?}-Mini{:?}.png", model.activity())
-                            } else if page == Page::Player && inline {
-                                format!("target/{style:?}-Inline.png")
-                            } else {
-                                format!("target/{style:?}-{page:?}.png")
-                            };
+                        let path = if page == Page::Settings
+                            && model.tab == 5
+                            && model.voice.connected
+                        {
+                            format!("target/{style:?}-Connected.png")
+                        } else if page == Page::Settings && model.tab > 0 {
+                            format!(
+                                "target/{style:?}-{}.png",
+                                [
+                                    "General", "Islands", "Behavior", "Pages", "Audio", "Link",
+                                    "Tools", "Sync"
+                                ][model.tab as usize]
+                            )
+                        } else if progress {
+                            format!("target/{style:?}-Progress.png")
+                        } else if page == Page::Shelf && model.tools.shelf.files.len() == 1 {
+                            format!("target/{style:?}-ShelfSingle.png")
+                        } else if page == Page::Battery
+                            && model.tools.batteries.items.iter().any(|d| d.nearby)
+                        {
+                            format!("target/{style:?}-AirPods.png")
+                        } else if page == Page::Battery && battery_scene == 5 {
+                            format!("target/{style:?}-OneBattery.png")
+                        } else if page == Page::Battery && battery_scene == 6 {
+                            format!("target/{style:?}-NoBatteries.png")
+                        } else if page == Page::Battery && model.tools.batteries.items.len() > 3 {
+                            format!("target/{style:?}-BatteriesPC.png")
+                        } else if page == Page::Battery && !model.tools.batteries.items.is_empty() {
+                            format!("target/{style:?}-Batteries.png")
+                        } else if page == Page::Volume && channels > 1 {
+                            format!("target/{style:?}-Volume{channels}.png")
+                        } else if page == Page::Compact && inline {
+                            format!("target/{style:?}-Mini{:?}.png", model.activity())
+                        } else if page == Page::Player && inline {
+                            format!("target/{style:?}-Inline.png")
+                        } else {
+                            format!("target/{style:?}-{page:?}.png")
+                        };
                         let width = if page == Page::Compact && inline {
                             1216
                         } else {
                             896
                         };
                         let height = ((s.y + s.h + 5.) * scale) as u32;
-                        let mut png =
-                            png::Encoder::new(std::fs::File::create(path).unwrap(), width, height);
-                        png.set_color(png::ColorType::Rgba);
-                        png.set_depth(png::BitDepth::Eight);
-                        let mut bytes = Vec::new();
-                        let pad = ((c.width - width) * 2) as usize;
-                        for row in pixels
-                            .chunks_exact((c.width * 4) as usize)
-                            .take(height as usize)
-                        {
-                            bytes.extend_from_slice(&row[pad..pad + width as usize * 4]);
-                        }
-                        for p in bytes.as_chunks_mut::<4>().0 {
-                            p.swap(0, 2);
-                            let alpha = p[3] as u32;
-                            for v in &mut p[..3] {
-                                *v = (*v as u32 * 255).checked_div(alpha).unwrap_or(0).min(255)
-                                    as u8;
-                            }
-                        }
-                        png.write_header()
-                            .unwrap()
-                            .write_image_data(&bytes)
-                            .unwrap();
+                        super::save_preview(&path, &c, &pixels, width, height);
                     }
                     if page == Page::Player {
                         inline = true;
